@@ -9,7 +9,7 @@ import BehaviourTab from "@/components/call/BehaviourTab";
 import ConversationTab from "@/components/call/ConversationTab";
 import FieldsTab from "@/components/call/FieldsTab";
 import SummaryTab from "@/components/call/SummaryTab";
-import { btn, CallProgress, Card, queueCall, StatusChip, useNow } from "@/components/ui";
+import { btn, CallProgress, Card, queueCall, StatusChip, stopCall, STOPPED_NOTE, useNow } from "@/components/ui";
 import { callLabel, fmtBytes, fmtDateTime, fmtDuration, hmsToSeconds } from "@/lib/format";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Call, CallResult } from "@/lib/types";
@@ -88,6 +88,13 @@ export default function CallPage() {
   const [modelChoice, setModelChoice] = useModelChoice();
   const [startError, setStartError] = useState<string | null>(null);
 
+  async function stop() {
+    if (!call || !confirm("Stop this evaluation? Nothing from this run will be saved.")) return;
+    const err = await stopCall(sb, call.id);
+    setStartError(err ? err.message : null);
+    if (!err) setCall({ ...call, status: "uploaded", progress: 0, stage: null, error: STOPPED_NOTE });
+  }
+
   async function evaluate() {
     if (!call) return;
     if (result && !confirm("This call is already evaluated. Evaluate it again and replace the results?")) return;
@@ -110,6 +117,7 @@ export default function CallPage() {
             {call.status !== "queued" && call.status !== "processing" && <ModelPicker value={modelChoice} onChange={setModelChoice} />}
             {(call.status === "uploaded" || call.status === "failed") && <button className={btn.primary} onClick={evaluate}>{call.status === "failed" ? "Retry evaluation" : "Evaluate"}</button>}
             {call.status === "done" && <button className={btn.secondary} onClick={evaluate}>Re-evaluate</button>}
+            {active && <button className={btn.secondary} onClick={stop}>Stop</button>}
           </div>
         </div>
         <p className="mt-1 text-sm text-slate-500">
@@ -121,7 +129,7 @@ export default function CallPage() {
       {active && (
         <Card title="Evaluation in progress">
           <CallProgress call={call} now={now} />
-          <p className="mt-2 text-xs text-slate-500">You can leave this page; the call keeps being evaluated.{result && " The results below are from the previous evaluation until this one finishes."}</p>
+          <p className="mt-2 text-xs text-slate-500">You can leave this page; the call keeps being evaluated. Press Stop to cancel it.{result && " The results below are from the previous evaluation until this one finishes."}</p>
         </Card>
       )}
       {call.status === "failed" && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800"><b>Evaluation failed:</b> {call.error}</div>}

@@ -122,3 +122,14 @@ export async function queueCall(sb: ReturnType<typeof import("@/lib/supabase/cli
   }
   return error;
 }
+
+export const STOPPED_NOTE = "Stopped by you";
+
+/** Stops a waiting or running evaluation: the call goes back to "not evaluated". The worker sees this within a few
+ *  seconds (or when its current request times out), stops, and does not save anything for this run. */
+export async function stopCall(sb: ReturnType<typeof import("@/lib/supabase/client").supabaseBrowser>, id: string) {
+  const base = { status: "uploaded", error: STOPPED_NOTE };
+  let { error } = await sb.from("calls").update({ ...base, progress: 0, stage: null }).eq("id", id).in("status", ["queued", "processing"]);
+  if (error) ({ error } = await sb.from("calls").update(base).eq("id", id).in("status", ["queued", "processing"]));
+  return error;
+}

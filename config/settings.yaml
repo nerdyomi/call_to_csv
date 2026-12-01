@@ -31,6 +31,8 @@ model:
 
 run:
   workers: 2                        # parallel calls; keep low on the free tier
+  request_timeout_seconds: 300     # a Gemini request that receives nothing for this long is cut; the next key is tried
+  call_time_limit_minutes: 15      # one call gives up after this long and is marked failed (0 = no limit)
   requests_per_minute: 8            # client-side throttle; free tier limits are strict
   max_retries: 2                    # extra tries per key+model on 503/short 429; then the next key/model is used
   retry_base_seconds: 4

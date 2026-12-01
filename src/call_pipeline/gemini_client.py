@@ -15,6 +15,7 @@ import time
 from types import SimpleNamespace
 from dataclasses import dataclass, field
 
+import httpx
 from google import genai
 from google.genai import errors, types
 
@@ -55,6 +56,14 @@ class QuotaExhausted(RuntimeError):
     """Every key/model combination is unusable for now (daily quota, rejected key, model gone)."""
 
 
+class Cancelled(RuntimeError):
+    """The user pressed Stop on the website (or the call was otherwise taken away from this worker)."""
+
+
+class CallTimedOut(RuntimeError):
+    """The call went over its overall time limit while Google kept failing."""
+
+
 def _retry_delay(exc: Exception, default: float) -> float:
     """Honour 'retry in 12.3s' hints from 429 responses ('1h2m3.4s' forms are converted too)."""
     m = re.search(r"retry in\s+((?:\d+(?:\.\d+)?[hms])+)", str(exc), re.I)
@@ -87,8 +96,8 @@ def classify(exc: Exception, default_delay: float) -> tuple[str, float]:
         if code == 404:
             return "model", 0
         return "fatal", 0
-    if isinstance(exc, (ConnectionError, TimeoutError, json.JSONDecodeError)):
-        return "retry", default_delay
+    if isinstance(exc, (ConnectionError, TimeoutError, json.JSONDecodeError, httpx.TransportError)):
+        return "retry", default_delay   # includes our own request time limit (httpx timeouts) and dropped connections
     return "fatal", 0
 
 
@@ -131,7 +140,9 @@ class GeminiExtractor:
             keys = list(settings.api_keys)
             self.tails = [keys[i][-4:] if i < len(keys) else f"fake{i}" for i in range(len(provided))]
         else:
-            self.clients = [genai.Client(api_key=k) for k in settings.api_keys]
+            # a request that receives nothing for this long is abandoned and the next key is tried
+            opts = types.HttpOptions(timeout=int(settings.request_timeout_seconds * 1000))
+            self.clients = [genai.Client(api_key=k, http_options=opts) for k in settings.api_keys]
             self.tails = [k[-4:] for k in settings.api_keys]
         self.limiters = [RateLimiter(settings.requests_per_minute) for _ in self.clients]
         self.models = list(settings.models)
@@ -139,12 +150,29 @@ class GeminiExtractor:
         self._dead_keys: dict[int, str] = {}
         self._lock = threading.Lock()
         self._uploads: dict = {}
+        self._inflight = [0] * len(self.clients)   # requests running right now, per key (spreads parallel calls)
 
     # ---- availability bookkeeping ------------------------------------------------------------
     def _available(self, models: list[str] | None = None) -> list[tuple[str, int]]:
         with self._lock:
             return [(m, k) for m in (models or self.models) for k in range(len(self.clients))
                     if k not in self._dead_keys and (m, k) not in self._dead_pairs]
+
+    def _pick_key(self, model: str, tried: set[int]) -> int | None:
+        """The usable key with the fewest requests running right now (ties: lowest number), reserved for the caller.
+        Two calls evaluated at the same time therefore start on different keys."""
+        with self._lock:
+            free = [k for k in range(len(self.clients))
+                    if k not in tried and k not in self._dead_keys and (model, k) not in self._dead_pairs]
+            if not free:
+                return None
+            k = min(free, key=lambda i: (self._inflight[i], i))
+            self._inflight[k] += 1
+            return k
+
+    def _release(self, k: int) -> None:
+        with self._lock:
+            self._inflight[k] -= 1
 
     @property
     def quota_exhausted(self) -> str | None:
@@ -215,12 +243,13 @@ class GeminiExtractor:
         return types.Part.from_uri(file_uri=up.uri, mime_type=rec.mime_type)
 
     # ---- the call ----------------------------------------------------------------------------
-    def _generate(self, k: int, model: str, part, instruction: str, on_progress):
+    def _generate(self, k: int, model: str, part, instruction: str, on_progress, stop_check):
         client, cfg = self.clients[k], self._config()
         if on_progress is None:
             return client.models.generate_content(model=model, contents=[part, instruction], config=cfg)
         text, usage = "", None
         for chunk in client.models.generate_content_stream(model=model, contents=[part, instruction], config=cfg):
+            stop_check()
             piece = chunk.text
             if piece:
                 text += piece
@@ -233,57 +262,92 @@ class GeminiExtractor:
         return SimpleNamespace(text=text, usage_metadata=usage)
 
     def extract(self, rec: Recording, instruction: str, on_progress=None, models: list[str] | None = None,
-                on_status=None) -> GeminiResult:
+                on_status=None, should_stop=None) -> GeminiResult:
         """`on_progress(text_so_far)`: when given, the answer is streamed and the callback sees the growing JSON text.
         `models`: use only these models (a model picked on the website) instead of the main model + backups.
-        `on_status(kind, slot, model, attempt)`: kind is 'trying' (request sent) or 'busy' (Google overloaded, will retry)."""
+        `on_status(kind, slot, model, attempt)`: kind is 'trying' (request sent) or 'busy' (Google overloaded, will retry).
+        `should_stop()`: returns True when the user pressed Stop; raises Cancelled at the next check.
+        The whole call gives up (CallTimedOut) after settings.call_time_limit_minutes."""
         uploads: dict[int, object] = {}
         last: Exception | None = None
-        try:
-            for model, k in self._available(models):
-                if k in self._dead_keys or (model, k) in self._dead_pairs:
-                    continue  # another thread dropped it meanwhile
+        limit = self.s.call_time_limit_minutes * 60
+        deadline = time.monotonic() + limit if limit > 0 else None
+
+        def stop_check() -> None:
+            if should_stop is not None:
                 try:
-                    part = self._audio_part(rec, k, uploads)
-                except Exception as exc:
-                    kind, _ = classify(exc, 0)
-                    if kind == "fatal":
-                        raise
-                    last = exc
-                    self._emit(k, model, kind, exc)
-                    if kind != "retry":
-                        self._drop(kind, model, k, exc)
-                    continue
-                for attempt in range(self.s.max_retries + 1):
-                    self.limiters[k].wait()
-                    self._status(on_status, "trying", k, model, attempt)
+                    stop = should_stop()
+                except Exception:   # a failed check never stops a call
+                    stop = False
+                if stop:
+                    raise Cancelled(f"{rec.name}: stopped")
+            if deadline is not None and time.monotonic() > deadline:
+                why = f" Last error: {str(last)[:200]}" if last else ""
+                raise CallTimedOut(f"Gave up after {self.s.call_time_limit_minutes:g} minutes: Google did not "
+                                   f"answer in time on any key/model.{why}")
+
+        def pause(seconds: float) -> None:
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                stop_check()
+                time.sleep(min(1.0, max(0.0, end - time.monotonic())))
+
+        try:
+            for model in (models or self.models):
+                tried: set[int] = set()
+                while True:
+                    stop_check()
+                    k = self._pick_key(model, tried)
+                    if k is None:
+                        break
+                    tried.add(k)
                     try:
-                        resp = self._generate(k, model, part, instruction, on_progress)
-                        text = resp.text
-                        if not text:
-                            raise json.JSONDecodeError("empty response (blocked or truncated)", "", 0)
-                        usage = _usage_dict(resp)
-                        result = GeminiResult(json.loads(text), usage, model, self.tails[k])
-                        self._emit(k, model, "ok", tokens=usage.get("total_tokens") or 0)
-                        return result
-                    except Exception as exc:
-                        last = exc
-                        kind, delay = classify(exc, self.s.retry_base_seconds * 2 ** attempt)
-                        if kind == "fatal":
-                            raise
-                        self._emit(k, model, kind, exc)
-                        if kind == "retry":
-                            self._status(on_status, "busy", k, model, attempt)
-                        if kind != "retry":
-                            self._drop(kind, model, k, exc)
-                            break
-                        if attempt == self.s.max_retries:
-                            log.warning("%s: %s on key ...%s still failing (%s); trying next",
-                                        rec.name, model, self.tails[k], str(exc)[:100])
-                            break
-                        log.warning("%s: %s key ...%s attempt %d failed (%s); retrying in %.0fs",
-                                    rec.name, model, self.tails[k], attempt + 1, str(exc)[:100], delay)
-                        time.sleep(delay)
+                        try:
+                            part = self._audio_part(rec, k, uploads)
+                        except Exception as exc:
+                            kind, _ = classify(exc, 0)
+                            if kind == "fatal":
+                                raise
+                            last = exc
+                            self._emit(k, model, kind, exc)
+                            if kind != "retry":
+                                self._drop(kind, model, k, exc)
+                            continue
+                        for attempt in range(self.s.max_retries + 1):
+                            stop_check()
+                            self.limiters[k].wait()
+                            self._status(on_status, "trying", k, model, attempt)
+                            try:
+                                resp = self._generate(k, model, part, instruction, on_progress, stop_check)
+                                text = resp.text
+                                if not text:
+                                    raise json.JSONDecodeError("empty response (blocked or truncated)", "", 0)
+                                usage = _usage_dict(resp)
+                                result = GeminiResult(json.loads(text), usage, model, self.tails[k])
+                                self._emit(k, model, "ok", tokens=usage.get("total_tokens") or 0)
+                                return result
+                            except (Cancelled, CallTimedOut):
+                                raise
+                            except Exception as exc:
+                                last = exc
+                                kind, delay = classify(exc, self.s.retry_base_seconds * 2 ** attempt)
+                                if kind == "fatal":
+                                    raise
+                                self._emit(k, model, kind, exc)
+                                if kind == "retry":
+                                    self._status(on_status, "busy", k, model, attempt)
+                                if kind != "retry":
+                                    self._drop(kind, model, k, exc)
+                                    break
+                                if attempt == self.s.max_retries:
+                                    log.warning("%s: %s on key ...%s still failing (%s); trying next",
+                                                rec.name, model, self.tails[k], str(exc)[:100])
+                                    break
+                                log.warning("%s: %s key ...%s attempt %d failed (%s); retrying in %.0fs",
+                                            rec.name, model, self.tails[k], attempt + 1, str(exc)[:100], delay)
+                                pause(delay)
+                    finally:
+                        self._release(k)
         finally:
             for k, up in uploads.items():
                 try:

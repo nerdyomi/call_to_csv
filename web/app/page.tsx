@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import UploadPanel from "@/components/UploadPanel";
 import ModelPicker, { useModelChoice } from "@/components/ModelPicker";
-import { btn, CallProgress, queueCall, StatusChip, useNow } from "@/components/ui";
+import { btn, CallProgress, queueCall, StatusChip, stopCall, STOPPED_NOTE, useNow } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { callLabel, fmtDateTime, fmtDuration } from "@/lib/format";
 import type { Call } from "@/lib/types";
@@ -60,6 +60,13 @@ export default function CallsPage() {
     const err = await queueCall(sb, c.id, modelChoice);
     if (err) setNote(`Could not start: ${err.message}`);
     else setCalls((cur) => cur.map((x) => (x.id === c.id ? { ...x, status: "queued", progress: 0, stage: null, error: null } : x)));
+  }
+
+  async function stop(c: Call) {
+    if (!confirm(`Stop evaluating ${callLabel(c)}? Nothing from this run will be saved.`)) return;
+    const err = await stopCall(sb, c.id);
+    if (err) setNote(`Could not stop: ${err.message}`);
+    else setCalls((cur) => cur.map((x) => (x.id === c.id ? { ...x, status: "uploaded", progress: 0, stage: null, error: STOPPED_NOTE } : x)));
   }
 
   async function evaluateAll() {
@@ -156,10 +163,12 @@ export default function CallsPage() {
                         <StatusChip status={c.status} />
                         {c.status === "done" && <div className="mt-0.5 text-xs text-slate-400">{fmtDateTime(c.finished_at)}</div>}
                         {c.status === "failed" && <div className="mt-0.5 max-w-[260px] truncate text-xs text-red-600" title={c.error ?? ""}>{c.error}</div>}
+                        {c.status === "uploaded" && c.error === STOPPED_NOTE && <div className="mt-0.5 text-xs text-slate-400">{STOPPED_NOTE}</div>}
                       </div>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
+                    {(c.status === "queued" || c.status === "processing") && <button className={`${btn.secondary} mr-2`} onClick={() => stop(c)}>Stop</button>}
                     {c.status === "done" && <Link href={`/calls/${c.id}`} className={`${btn.secondary} mr-2 inline-block`}>View details</Link>}
                     {(c.status === "uploaded" || c.status === "failed") && <button className={`${btn.primary} mr-2`} onClick={() => evaluate(c)}>{c.status === "failed" ? "Retry" : "Evaluate"}</button>}
                     {c.status === "done" && <button className={btn.secondary} onClick={() => evaluate(c)}>Re-evaluate</button>}

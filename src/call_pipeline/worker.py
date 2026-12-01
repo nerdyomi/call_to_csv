@@ -20,7 +20,7 @@ from typing import Callable
 
 from . import audio
 from .config import Settings
-from .gemini_client import QuotaExhausted
+from .gemini_client import Cancelled, QuotaExhausted
 from .normalize import build_row
 from .prompting import USER_INSTRUCTION
 from .schema import Schema
@@ -113,9 +113,37 @@ class Worker:
                 self._extractor = self._factory()
             return self._extractor
 
+    def _stop_checker(self, call: dict, every: float = 5.0):
+        """True once the call is no longer ours: the user pressed Stop (status changed) or it was re-queued and
+        claimed again (attempts changed). Looks at the database at most every `every` seconds."""
+        cid, mine = call["id"], call.get("attempts")
+        state = {"at": 0.0, "stop": False}
+
+        def should_stop() -> bool:
+            if state["stop"]:
+                return True
+            now = time.monotonic()
+            if now - state["at"] < every:
+                return False
+            state["at"] = now
+            try:
+                rows = self.db.select("calls", f"id=eq.{cid}&select=status,attempts")
+            except Exception:
+                return False   # cannot check right now: keep going
+            row = rows[0] if rows else None
+            state["stop"] = row is None or row.get("status") != "processing" or row.get("attempts") != mine
+            return state["stop"]
+
+        def force() -> bool:
+            state["at"] = 0.0
+            return should_stop()
+        should_stop.force = force
+        return should_stop
+
     def process(self, call: dict) -> str:
-        """Runs one claimed call. Returns 'done', 'failed' or 'requeued'."""
+        """Runs one claimed call. Returns 'done', 'failed', 'requeued' or 'stopped'."""
         cid, name = call["id"], call["file_name"]
+        stopped = self._stop_checker(call)
         prog = Progress(self.db, cid, call.get("duration_seconds"))
         prog.set("downloading", 3, force=True)
         try:
@@ -129,7 +157,11 @@ class Worker:
                 prog.set("thinking", 8)
                 pick = (call.get("requested_model") or "").strip()   # model chosen on the website ("" = Auto)
                 extra = {"models": [pick]} if pick else {}
-                res = self._get_extractor().extract(rec, USER_INSTRUCTION, on_progress=prog.on_text, on_status=prog.on_status, **extra)
+                res = self._get_extractor().extract(rec, USER_INSTRUCTION, on_progress=prog.on_text, on_status=prog.on_status,
+                                                    should_stop=stopped, **extra)
+        except Cancelled:
+            log.info("%s: stopped from the website; nothing saved", name)
+            return "stopped"
         except QuotaExhausted as exc:
             # not the call's fault: keep it in the queue and wait for the quota to come back
             self.db.update_call(cid, {"status": "queued", "queued_at": _now(), "error": str(exc)[:500],
@@ -145,6 +177,9 @@ class Worker:
             self._mark_failed(cid, exc)
             return "failed"
 
+        if stopped.force():   # Stop pressed while the answer was being finished: do not save it
+            log.info("%s: stopped from the website; result discarded", name)
+            return "stopped"
         try:
             prog.set("saving", 96, force=True)
             row = build_row(res.data, self.schema)

@@ -198,7 +198,7 @@ describe("shownStatus", () => {
   });
   it("maps outcomes to plain labels", () => {
     expect(shownStatus(row({ status: "ok" })).tone).toBe("good");
-    expect(shownStatus(row({ status: "busy" })).tone).toBe("warn");
+    expect(shownStatus(row({ status: "busy" }), "2026-11-24", Date.parse("2026-11-24T10:05:00Z")).tone).toBe("warn");
     expect(shownStatus(row({ status: "key_rejected" })).tone).toBe("bad");
     expect(shownStatus(row({ status: "unavailable" })).label).toBe("Model not available");
   });

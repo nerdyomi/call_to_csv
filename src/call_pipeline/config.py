@@ -48,6 +48,8 @@ class Settings:
     review_csv: str
     evidence_csv: str
     api_key_names: tuple[str, ...] = ()  # .env variable name of each key, same order as api_keys
+    request_timeout_seconds: float = 300.0  # a Gemini request that receives nothing for this long is abandoned
+    call_time_limit_minutes: float = 15.0   # one call gives up after this long (0 = no limit)
 
     def call_dir(self, stem: str) -> Path:
         """output/<recording name>/ holds everything about one call."""
@@ -138,6 +140,8 @@ def load_settings(root: Path = PROJECT_ROOT, require_key: bool = True) -> Settin
         requests_per_minute=int(os.getenv("PIPELINE_RPM", r["requests_per_minute"])),
         max_retries=int(r["max_retries"]),
         retry_base_seconds=float(r["retry_base_seconds"]),
+        request_timeout_seconds=float(r.get("request_timeout_seconds", 300)),
+        call_time_limit_minutes=float(r.get("call_time_limit_minutes", 15)),
         csv_encoding=o["csv_encoding"],
         main_csv=o["main_csv"],
         review_csv=o["review_csv"],
