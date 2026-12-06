@@ -21,7 +21,7 @@ ENG_NOTES = "eng_notes"
 # keys that hold a number even though the form stores them as plain strings
 _NUMERIC_KEY = re.compile(
     r"^(decimals_per_.*|(decimal|katha|bigha|acre|kora|don|kani|gonda)_(own|lease_mortgage)|number_of_.*|sold_.*_(number|profit)"
-    r"|.*_(land_size|invest|yield|unit_price|sell|amount|duration|repaid_amount|capacity|price|cost|profit)"
+    r"|.*_(land_size|invest|yield|unit_price|sell|amount|duration|repaid_amount|capacity|price|cost|profit|pondsize|quantity_kg|selling_quantity)"
     r"|income_from_.*|monthly_expenses|current_landsize|previous_year_landsize|loan_amount|invest|yield|unit_price|selling_price"
     r"|purchase_and_rearing_cost|if_\d_(purchase_price|duration|rearing_cost|sell))$"
 )

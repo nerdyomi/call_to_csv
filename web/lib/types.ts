@@ -16,6 +16,10 @@ export interface Call {
   attempts: number;
   model: string | null;
   requested_model?: string | null; // exists after migration 004
+  key_found?: number | null; // exist after migration 006
+  key_verify?: number | null;
+  key_missing?: number | null;
+  key_total?: number | null;
   queued_at: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -69,6 +73,7 @@ export interface CallResult {
   model: string | null;
   updated_at: string;
   behaviour?: Behaviour | null;
+  key_facts?: import("./keyFacts").KeyFacts | null; // exists after migration 006
   behaviour_model?: string | null;
   behaviour_at?: string | null;
 }

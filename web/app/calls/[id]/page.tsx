@@ -178,7 +178,7 @@ export default function CallPage() {
             ))}
           </div>
 
-          {tab === "summary" && <SummaryTab call={call} result={result} />}
+          {tab === "summary" && <SummaryTab call={call} result={result} onSeek={seek} playingStamp={playingStamp} />}
           {tab === "fields" && <FieldsTab result={result} onSeek={seek} playingStamp={playingStamp} />}
           {tab === "conversation" && <ConversationTab result={result} playhead={playhead} playing={playing} playingStamp={playingStamp} onSeek={seek} />}
           {tab === "behaviour" && <BehaviourTab callId={call.id} result={result} onSeek={seek} />}

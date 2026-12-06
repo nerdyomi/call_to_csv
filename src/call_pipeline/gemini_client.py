@@ -215,12 +215,12 @@ class GeminiExtractor:
                     "key" if kind == "key" else model, self.tails[k], reason)
 
     # ---- request building --------------------------------------------------------------------
-    def _config(self) -> types.GenerateContentConfig:
+    def _config(self, system_prompt: str | None = None, response_schema: dict | None = None) -> types.GenerateContentConfig:
         kwargs = dict(
-            system_instruction=self.system_prompt,
+            system_instruction=system_prompt or self.system_prompt,
             temperature=self.s.temperature,
             response_mime_type="application/json",
-            response_json_schema=self.response_schema,
+            response_json_schema=response_schema or self.response_schema,
         )
         if self.s.thinking_budget is not None:
             kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=int(self.s.thinking_budget))
@@ -243,8 +243,8 @@ class GeminiExtractor:
         return types.Part.from_uri(file_uri=up.uri, mime_type=rec.mime_type)
 
     # ---- the call ----------------------------------------------------------------------------
-    def _generate(self, k: int, model: str, part, instruction: str, on_progress, stop_check):
-        client, cfg = self.clients[k], self._config()
+    def _generate(self, k: int, model: str, part, instruction: str, on_progress, stop_check, cfg=None):
+        client, cfg = self.clients[k], cfg or self._config()
         if on_progress is None:
             return client.models.generate_content(model=model, contents=[part, instruction], config=cfg)
         text, usage = "", None
@@ -262,14 +262,17 @@ class GeminiExtractor:
         return SimpleNamespace(text=text, usage_metadata=usage)
 
     def extract(self, rec: Recording, instruction: str, on_progress=None, models: list[str] | None = None,
-                on_status=None, should_stop=None) -> GeminiResult:
+                on_status=None, should_stop=None, system_prompt: str | None = None,
+                response_schema: dict | None = None) -> GeminiResult:
         """`on_progress(text_so_far)`: when given, the answer is streamed and the callback sees the growing JSON text.
         `models`: use only these models (a model picked on the website) instead of the main model + backups.
         `on_status(kind, slot, model, attempt)`: kind is 'trying' (request sent) or 'busy' (Google overloaded, will retry).
         `should_stop()`: returns True when the user pressed Stop; raises Cancelled at the next check.
+        `system_prompt` / `response_schema`: use these instead of the form extraction's (the key-facts check).
         The whole call gives up (CallTimedOut) after settings.call_time_limit_minutes."""
         uploads: dict[int, object] = {}
         last: Exception | None = None
+        cfg = self._config(system_prompt, response_schema)
         limit = self.s.call_time_limit_minutes * 60
         deadline = time.monotonic() + limit if limit > 0 else None
 
@@ -318,7 +321,7 @@ class GeminiExtractor:
                             self.limiters[k].wait()
                             self._status(on_status, "trying", k, model, attempt)
                             try:
-                                resp = self._generate(k, model, part, instruction, on_progress, stop_check)
+                                resp = self._generate(k, model, part, instruction, on_progress, stop_check, cfg)
                                 text = resp.text
                                 if not text:
                                     raise json.JSONDecodeError("empty response (blocked or truncated)", "", 0)

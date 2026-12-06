@@ -4,7 +4,7 @@
 # required flag and the "ask only if ..." rules. To move to a new form version, drop the new export next to
 # the old one and change `form:` below. Nothing else needs editing unless a new question needs a hint.
 
-form: config/form/kyc_verification_v65_published.json
+form: config/form/kyc_verification_v66_published.json
 
 # Columns that come from the call system, the file name or manifest.csv, NOT from the audio. They are
 # written first, in this order (same as the CEX export).
@@ -46,6 +46,20 @@ closed_enums: true
 # automatic type (text | number | enum | multi). Add a line here when a question keeps going wrong.
 # --------------------------------------------------------------------------------------------------
 overrides:
+  current_season_pondsize:
+    hint: Pond area for THIS loan, in decimals (শতক). Convert from bigha/katha with the conversion stated in the call, and show the working.
+  prev_season_pondsize:
+    hint: Pond area LAST season, in decimals (শতক).
+  prev_season_farming_fish:
+    hint: The fish raised LAST season (the form's wording says "want to farm" but this is about the previous season).
+  fingerling_quantity_kg:
+    hint: Kilograms of fingerlings (পোনা) bought last season. If given as a count of pieces, leave it out and warn.
+  prev_season_fish_selling_quantity:
+    hint: Total fish sold last season in MAUND (মণ). If given in kg divide by 40 and show the working.
+  prev_season_fish_selling_price:
+    hint: Average sale price per MAUND (মণ) in BDT.
+  fish_project_duration:
+    hint: Length of the fish project in whole months.
   project_sub_type:
     hint: >-
       Decide from what the farmer says the loan is FOR (a crop, cattle, vegetables, fish, fruit, machinery ...).

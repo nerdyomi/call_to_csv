@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Confidence } from "@/components/ui";
 import { formOrder, question, questionLabel, valueLabel } from "@/lib/formLabels";
+import { EXTRA_LABELS } from "@/lib/keyFacts";
 import type { CallResult } from "@/lib/types";
 
 type Mode = "form" | "certainty";
@@ -18,7 +19,9 @@ const SECTION_TITLE: Record<string, string> = {
   "Cow management & health": "Cow management and health",
   "Income & Expense": "Income and expenses",
   "MF Relation": "Market facilitator",
+  "Fish Farming Details": "Fish farming",
   Calculated: "Calculated by the system",
+  "Added by the key-facts check": "Added by the key-facts check",
 };
 
 const ROW_TINT: Record<string, string> = {
@@ -34,7 +37,7 @@ export default function FieldsTab({ result, onSeek, playingStamp }: { result: Ca
   const rows = useMemo(() => {
     const certainty = { low: 0, medium: 1, high: 2, calculated: 3 } as Record<string, number>;
     return Object.entries(result.fields)
-      .map(([name, value]) => ({ name, value, ev: result.evidence?.[name], section: question(name)?.section ?? "Older field names" }))
+      .map(([name, value]) => ({ name, value, ev: result.evidence?.[name], section: question(name)?.section ?? (EXTRA_LABELS[name] ? "Added by the key-facts check" : "Older field names") }))
       .filter((r) => !onlyReview || (r.ev && r.ev.confidence !== "high" && r.ev.confidence !== "calculated"))
       .filter((r) => !q || `${r.name} ${r.value} ${questionLabel(r.name)} ${valueLabel(r.name, r.value)} ${r.ev?.evidence ?? ""}`.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) =>
@@ -92,7 +95,7 @@ export default function FieldsTab({ result, onSeek, playingStamp }: { result: Ca
                   )}
                   <tr className={`align-top border-b border-slate-100 border-l-4 hover:bg-slate-50/70 ${ROW_TINT[r.ev?.confidence ?? ""] ?? "border-l-transparent"}`}>
                     <td className="max-w-[360px] px-4 py-2">
-                      <div className="text-[15px] leading-snug text-slate-800">{questionLabel(r.name) || r.name}</div>
+                      <div className="text-[15px] leading-snug text-slate-800">{questionLabel(r.name) || EXTRA_LABELS[r.name] || r.name}</div>
                       <div className="font-mono text-xs text-slate-400">{r.name}</div>
                     </td>
                     <td className="px-4 py-2 font-semibold">

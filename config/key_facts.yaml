@@ -1,0 +1,145 @@
+# KEY FACTS: the fields that matter for the loan decision. They are shown at the top of the Summary page and
+# counted in the "found / to verify / not found" percentage on the Calls list.
+#
+# Every fact is checked by a SECOND, focused listen to the recording that does not see the first answers.
+# Edit this file to change what counts (restart the worker afterwards). A fact whose form question would not have
+# been asked for this call (the form's "ask only if" rules) is not applicable and is not counted.
+#
+# kinds:  (default) a form question, by its key | calc: computed by code | extra: asked, but not a form question
+
+# loan type code (project_sub_type) -> short name, the item question, and the extra facts for that loan type
+loan_types:
+  Crop-6:           {name: Crop,        item: item_name_crops,     extras: crop}
+  Vegetable-7:      {name: Vegetable,   item: item_name_vegetable, extras: crop}
+  Fruit-8:          {name: Fruit,       item: item_name_fruits,    extras: crop}
+  Livestock:        {name: Livestock,   item: item_name_livestock, extras: livestock}
+  Fish-5:           {name: Fish,        item: item_name_fish,      extras: fish}
+  Agri-machinery-9: {name: Machinery,   item: null,                extras: none}
+  Others:           {name: Other,       item: item_name_others,    extras: none}
+
+# shown in this order
+groups: [Loan, Land, This loan's farming, Loan history, Assets, Income and expenses, Other farming]
+
+# ---------------------------------------------------------------- shared by every loan type
+base:
+  Loan:
+    - {key: project_sub_type, label: "Loan type"}
+    - {key: ITEM, label: "What the loan is for"}
+    - {key: loan_amount, label: "Loan amount wanted (BDT)"}
+  Land:
+    - {key: farmland, label: "Land unit the farmer uses"}
+    - {key: ownership, label: "Kind of land (own / leased / mortgaged)"}
+    - {key: calc_land_own_decimals, label: "Own land (decimals)", kind: calc}
+    - {key: calc_land_lease_decimals, label: "Leased / mortgaged land (decimals)", kind: calc}
+  Loan history:
+    - {key: current_loan_count, label: "Farmer's running loans"}
+    - {key: current_loan_amount, label: "Amount of that loan (BDT)"}
+    - {key: current_loan_duration, label: "Its duration (months)"}
+    - {key: current_loan_repaid_amount, label: "Repaid so far (BDT)"}
+    - {key: loan_access, label: "Who gave it"}
+    - {key: loan_reason, label: "What it was taken for"}
+    - {key: current_spouse_loan_count, label: "Spouse's running loans"}
+    - {key: current_spouse_loan_amount, label: "Spouse's loan amount (BDT)"}
+    - {key: current_spouse_loan_duration, label: "Spouse's loan duration (months)"}
+    - {key: spouse_loan_repaid_amount, label: "Spouse's loan repaid (BDT)"}
+    - {key: spouse_loan_access, label: "Who gave the spouse's loan"}
+    - {key: spouse_loan_reason, label: "What the spouse's loan was for"}
+  Assets:
+    - {key: household_farm_assets, label: "Farm animals and assets owned"}
+    - {key: number_of_cows, label: "Cows owned"}
+    - {key: number_of_goats, label: "Goats owned"}
+    - {key: number_of_sheep, label: "Sheep owned"}
+    - {key: number_of_ducks, label: "Ducks owned"}
+    - {key: number_of_chicken, label: "Chickens owned"}
+    - {key: number_of_horses, label: "Horses owned"}
+    - {key: number_of_other_farm_assets, label: "Other farm assets (count)"}
+    - {key: other_farm_asset_names, label: "Other farm assets (names)"}
+    - {key: smartphone_ownership, label: "Owns a smartphone"}
+    - {key: agri_machineries, label: "Farm machinery owned"}
+  Income and expenses:
+    - {key: number_of_dependents, label: "Household members"}
+    - {key: number_of_earning_members, label: "Earning members"}
+    - {key: individual_income_sources, label: "Income sources"}
+    - {key: income_from_business, label: "Yearly income: business (BDT)"}
+    - {key: income_from_labor, label: "Yearly income: labour (BDT)"}
+    - {key: income_from_govt_job, label: "Yearly income: government job (BDT)"}
+    - {key: income_from_private_job, label: "Yearly income: private job (BDT)"}
+    - {key: income_from_driving, label: "Yearly income: driving (BDT)"}
+    - {key: income_from_stipend, label: "Yearly income: stipend (BDT)"}
+    - {key: income_from_others, label: "Yearly income: other (BDT)"}
+    - {key: farmer_income_yearly, label: "Farmer's own yearly income (BDT)", kind: extra}
+    - {key: spouse_income_yearly, label: "Spouse's yearly income (BDT)", kind: extra}
+    - {key: family_income_yearly, label: "Other family members' yearly income, or income whose owner is unclear (BDT)", kind: extra}
+    - {key: total_income_yearly, label: "Total yearly income (BDT, calculated)", kind: calc}
+    - {key: monthly_expenses, label: "Monthly household expenses (BDT)"}
+    - {key: income_minus_expenses_yearly, label: "Yearly income minus 12 months of expenses (BDT, calculated)", kind: calc}
+  Other farming:
+    - {key: other_farming_activity, label: "Other crops grown"}
+    - {key: other_farming_activities_livestock, label: "Other livestock / fish activities"}
+
+# other crops: one set of questions per crop, each only asked if that crop was named
+other_crops: [maize, potato, paddy, onion, chili, mustard, vegetable, others]
+other_crop_questions:
+  land_size: land (decimals)
+  invest: season cost (BDT)
+  yield: harvest (maund)
+  unit_price: price per maund (BDT)
+
+# ---------------------------------------------------------------- extras per loan type
+extras:
+  crop:
+    - {key: current_landsize, label: "Land for this crop (decimals)"}
+    - {key: previous_year_landsize, label: "Land for it last year (decimals)"}
+    - {key: paddy_variety, label: "Paddy variety"}
+    - {key: invest, label: "Season cost (BDT)"}
+    - {key: yield, label: "Last harvest (maund)"}
+    - {key: unit_price, label: "Price per maund (BDT)"}
+  livestock:
+    - {key: cow_purpose, label: "Cow rearing purpose"}
+    - {key: cow_breed, label: "Cow breed"}
+    - {key: cowshed_material, label: "Cowshed material"}
+    - {key: cowshed_facility, label: "Cowshed facilities"}
+    - {key: cowshed_capacity, label: "Cowshed capacity"}
+    - {key: cow_transactional_data, label: "Past cow buying and selling"}
+    - {key: if_1_breed, label: "1st past cow: breed"}
+    - {key: if_1_purchase_price, label: "1st past cow: purchase price (BDT)"}
+    - {key: if_1_duration, label: "1st past cow: months reared"}
+    - {key: if_1_rearing_cost, label: "1st past cow: rearing cost (BDT)"}
+    - {key: if_1_sell, label: "1st past cow: sold for (BDT)"}
+    - {key: if_2_breed, label: "2nd past cow: breed"}
+    - {key: if_2_purchase_price, label: "2nd past cow: purchase price (BDT)"}
+    - {key: if_2_duration, label: "2nd past cow: months reared"}
+    - {key: if_2_rearing_cost, label: "2nd past cow: rearing cost (BDT)"}
+    - {key: if_2_sell, label: "2nd past cow: sold for (BDT)"}
+    - {key: number_of_selling_goats, label: "Goats sold last time"}
+    - {key: selling_price, label: "Goat selling price (BDT)"}
+    - {key: purchase_and_rearing_cost, label: "Goat purchase and rearing cost (BDT)"}
+  fish:
+    - {key: current_season_farming_fish, label: "Fish to farm with this loan"}
+    - {key: current_season_pondsize, label: "Pond size for this loan (decimals)"}
+    - {key: fish_project_duration, label: "Project length (months)"}
+    - {key: fish_project_start_month, label: "Project start month"}
+    - {key: prev_season_pondsize, label: "Pond size last season (decimals)"}
+    - {key: prev_season_farming_fish, label: "Fish farmed last season"}
+    - {key: fingerling_quantity_kg, label: "Fingerlings bought last season (kg)"}
+    - {key: fingerlings_price, label: "Fingerlings total price (BDT)"}
+    - {key: prev_season_fish_selling_quantity, label: "Fish sold last season (maund)"}
+    - {key: prev_season_fish_selling_price, label: "Average price per maund (BDT)"}
+    - {key: fish_farming_cost, label: "Cost heads last season"}
+    - {key: pond_preparation_cost, label: "Pond preparation cost (BDT)"}
+    - {key: feed_cost, label: "Feed cost (BDT)"}
+    - {key: fertilizer_health_care_cost, label: "Fertilizer / medicine / disease care cost (BDT)"}
+    - {key: harvest_marketing_cost, label: "Harvest and marketing cost (BDT)"}
+    - {key: other_cost_name, label: "Other cost head"}
+  none: []
+
+# the "extra" questions (not in the KYC form): how the AI should read them
+extra_questions:
+  farmer_income_yearly: >-
+    The farmer's OWN total income over a year, in BDT, as he states it. Only if he says it is his own.
+  spouse_income_yearly: >-
+    The spouse's (wife's or husband's) income over a year, in BDT. Only if clearly the spouse's.
+  family_income_yearly: >-
+    Income of other family members (son, daughter, parents, ...) over a year, in BDT. Also use this when an income
+    is named but it is not clear whose it is; say so in the evidence. If only a monthly amount is stated,
+    multiply by 12 and write the working in the evidence.

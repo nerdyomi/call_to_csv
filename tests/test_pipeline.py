@@ -24,7 +24,7 @@ def schema():
 
 def test_schema_is_built_from_the_real_form(schema):
     q = {f.name: f for f in schema.question_fields}
-    assert schema.form_version == "65" and len(q) == 155 and "loan_id" not in q      # loan_id comes from the system
+    assert schema.form_version == "66" and len(q) == 171 and "loan_id" not in q      # loan_id comes from the system
     assert schema.by_name["loan_id"].source == "manifest"
     cols = schema.columns
     assert cols[0] == "Call ID" and cols.index("Notes") < cols.index("project_sub_type") < cols.index("how_do_you_know_the_mf")
@@ -47,7 +47,7 @@ def test_every_dependency_points_at_a_real_question(schema):
 
 def test_response_schema_lists_only_form_questions(schema):
     enum = build_response_schema(schema)["properties"]["fields"]["items"]["properties"]["field"]["enum"]
-    assert len(enum) == 155 and "current_landsize" in enum and "decimals_per_bigha" in enum
+    assert len(enum) == 171 and "current_landsize" in enum and "decimals_per_bigha" in enum
     assert not {"Call ID", "Notes", "eng_notes", "loan_id", "calc_land_total_decimals"} & set(enum)
 
 

@@ -10,6 +10,7 @@ export const STAGE_LABEL: Record<string, string> = {
   transcribing: "Writing the conversation",
   extracting: "Filling the fields",
   checking: "Checking results",
+  keyfacts: "Double-checking the key facts",
   saving: "Saving",
 };
 
@@ -24,7 +25,7 @@ export function stageLabel(stage: string | null | undefined): string {
 
 /** True while the AI has not written anything yet, so there is no real percentage to show. */
 export function isWaitingStage(stage: string | null | undefined): boolean {
-  return ["", "downloading", "thinking", "trying", "busy"].includes((stage ?? "").split("|")[0]);
+  return ["", "downloading", "thinking", "trying", "busy", "keyfacts"].includes((stage ?? "").split("|")[0]);
 }
 
 export function fmtDuration(sec: number | null | undefined): string {

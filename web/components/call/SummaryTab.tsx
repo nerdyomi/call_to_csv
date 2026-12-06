@@ -3,6 +3,7 @@
 import { Card } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { valueLabel } from "@/lib/formLabels";
+import { countsText, foundPercent, groupFacts, STATE_LABEL, type FactState } from "@/lib/keyFacts";
 import type { Call, CallResult } from "@/lib/types";
 
 const FACTS: [string, string][] = [
@@ -28,7 +29,21 @@ const KIND_LABEL: Record<string, string> = {
   invalid_option: "Not an option", not_applicable: "Not asked for this loan", missing_gate: "Loan type unclear", missing_required: "Unanswered questions",
 };
 
-export default function SummaryTab({ call, result }: { call: Call; result: CallResult }) {
+const STATE_STYLE: Record<FactState, string> = {
+  found: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  verify: "bg-amber-50 text-amber-900 ring-amber-300",
+  not_found: "bg-slate-100 text-slate-600 ring-slate-200",
+};
+
+function showValue(key: string, v: string): string {
+  if (!v) return "";
+  return /^-?\d+(\.\d+)?$/.test(v) ? Number(v).toLocaleString("en-US") : valueLabel(key, v);
+}
+
+export default function SummaryTab({ call, result, onSeek, playingStamp }: {
+  call: Call; result: CallResult; onSeek: (t: string) => void; playingStamp: string | null;
+}) {
+  const kfacts = result.key_facts ?? null;
   const facts = FACTS.filter(([k]) => result.fields[k] !== undefined);
   const a = result.assessment;
   const usage = (result.usage ?? {}) as Record<string, number | string>;
@@ -45,7 +60,64 @@ export default function SummaryTab({ call, result }: { call: Call; result: CallR
           )}
         </Card>
 
-        <Card title="Key facts">
+        {kfacts && (
+          <Card
+            title={`Key facts for the loan decision${kfacts.loan_type_name ? ` · ${kfacts.loan_type_name} loan` : ""}`}
+            right={<span className="text-sm font-semibold tabular-nums text-slate-700">{foundPercent(kfacts.counts) ?? 0}% found</span>}
+          >
+            <p className="mb-3 text-sm text-slate-600">
+              <b className="text-emerald-700">{kfacts.counts.found}</b> found · <b className="text-amber-700">{kfacts.counts.verify}</b> to verify · <b className="text-slate-500">{kfacts.counts.not_found}</b> not found
+              <span className="text-slate-400"> (of {kfacts.counts.total} that apply to this loan)</span>
+            </p>
+            {kfacts.second_check !== "ok" && (
+              <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                The second, focused check did not run{kfacts.error ? ` (${kfacts.error.slice(0, 120)})` : ""}, so these come from the first listen only. Evaluate again to double-check them.
+              </div>
+            )}
+            {kfacts.note && <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{kfacts.note}</div>}
+            <div className="space-y-5">
+              {groupFacts(kfacts.facts).map(([group, items]) => (
+                <div key={group}>
+                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{group}</h3>
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                    {items.map((f) => (
+                      <div key={f.key} className={`grid grid-cols-1 gap-x-4 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] ${f.state === "verify" ? "bg-amber-50/50" : ""}`}>
+                        <div className="text-sm text-slate-700">{f.label}</div>
+                        <div className="min-w-0">
+                          {f.state === "not_found" ? <span className="text-sm text-slate-400">Not found in the call</span> : (
+                            <>
+                              <div className={`text-[15px] font-semibold tabular-nums ${f.state === "verify" ? "text-amber-900" : ""}`}>
+                                {showValue(f.key, f.value) || <span className="font-normal text-slate-500">could not make out</span>}
+                                {f.state === "verify" && f.value && <span className="ml-1.5 text-xs font-normal text-amber-800">best guess</span>}
+                              </div>
+                              {(f.evidence || f.note) && (
+                                <div className="text-xs text-slate-500">
+                                  {f.evidence}
+                                  {f.note && <span className="ml-1 text-amber-800">{f.note}</span>}
+                                  {f.timestamp && (
+                                    <button className="ml-2 font-mono text-emerald-700 hover:underline" onClick={() => onSeek(f.timestamp)}>
+                                      {playingStamp === f.timestamp ? "⏸ pause" : `▶ ${f.timestamp}`}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <div className="sm:text-right">
+                          <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATE_STYLE[f.state]}`}>{STATE_LABEL[f.state]}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-slate-400">{countsText(kfacts.counts)}. Each of these was checked by listening to the call twice. “Verify” means the farmer was asked and answered but the two listens disagree or the answer was unclear: please listen.</p>
+          </Card>
+        )}
+
+        {!kfacts && <Card title="Key facts">
           {facts.length === 0 ? <p className="text-sm text-slate-500">No key facts were extracted.</p> : (
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {facts.map(([k, label]) => (
@@ -56,8 +128,8 @@ export default function SummaryTab({ call, result }: { call: Call; result: CallR
               ))}
             </dl>
           )}
-          <p className="mt-3 text-xs text-slate-400">{Object.keys(result.fields).length} questions were answered in total — see the “Fields” tab.</p>
-        </Card>
+          <p className="mt-3 text-xs text-slate-400">{Object.keys(result.fields).length} questions were answered in total — see the “Fields” tab. Evaluate this call again to get the double-checked key facts.</p>
+        </Card>}
       </div>
 
       <div className="space-y-6">

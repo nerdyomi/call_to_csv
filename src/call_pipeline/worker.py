@@ -18,10 +18,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import audio
+from . import audio, keyfacts
 from .config import Settings
 from .gemini_client import Cancelled, QuotaExhausted
 from .normalize import build_row
+from .rules import derive_land
+from .supa import SupabaseError
 from .prompting import USER_INSTRUCTION
 from .schema import Schema
 from .writer import format_transcript
@@ -105,6 +107,16 @@ class Worker:
         self._lock = threading.Lock()
         self._pause_until = 0.0
         self._stop = threading.Event()
+        self.kf_cfg, self.kf_prompt = None, ""
+        try:   # key facts (the loan-decision fields, double-checked); optional: no files, no second check
+            cfg_path = settings.root / "config" / "key_facts.yaml"
+            prompt_path = settings.root / "prompts" / "key_facts_prompt.md"
+            if cfg_path.exists() and prompt_path.exists():
+                self.kf_cfg = keyfacts.load_config(cfg_path)
+                self.kf_prompt = prompt_path.read_text(encoding="utf-8")
+        except Exception as exc:
+            log.warning("key facts are switched off: %s", str(exc)[:200])
+        self._warned_kf_columns = False
 
     # ---- one call -------------------------------------------------------------------------------
     def _get_extractor(self):
@@ -157,8 +169,16 @@ class Worker:
                 prog.set("thinking", 8)
                 pick = (call.get("requested_model") or "").strip()   # model chosen on the website ("" = Auto)
                 extra = {"models": [pick]} if pick else {}
-                res = self._get_extractor().extract(rec, USER_INSTRUCTION, on_progress=prog.on_text, on_status=prog.on_status,
-                                                    should_stop=stopped, **extra)
+                extractor = self._get_extractor()
+                res = extractor.extract(rec, USER_INSTRUCTION, on_progress=prog.on_text, on_status=prog.on_status,
+                                        should_stop=stopped, **extra)
+                row = build_row(res.data, self.schema)
+                kf = None
+                if self.kf_cfg:   # second, independent listen for the loan-decision fields
+                    prog.set("keyfacts", 94, force=True)
+                    kf = keyfacts.check(extractor, rec, self.kf_cfg, self.schema, self.kf_prompt, row.values, row.evidence,
+                                        models=extra.get("models"), should_stop=stopped)
+                    self._apply_patch(row, kf.pop("fields_patch", {}))
         except Cancelled:
             log.info("%s: stopped from the website; nothing saved", name)
             return "stopped"
@@ -182,8 +202,7 @@ class Worker:
             return "stopped"
         try:
             prog.set("saving", 96, force=True)
-            row = build_row(res.data, self.schema)
-            self.db.save_result({
+            payload = {
                 "call_id": cid,
                 "transcript": row.transcript,
                 "transcript_text": format_transcript(row.transcript),
@@ -193,16 +212,20 @@ class Worker:
                 "notes": row.values.get("Notes", ""),
                 "eng_notes": row.values.get("eng_notes", ""),
                 "assessment": res.data.get("call_assessment"),
-                "usage": {**res.usage, "key": res.key_tail},
+                "usage": {**res.usage, "key": res.key_tail, **({"key_facts": kf.get("usage")} if kf and kf.get("usage") else {})},
                 "raw": res.data,
                 "model": res.model,
                 "updated_at": _now(),
-            })
+            }
             patch = {"status": "done", "finished_at": _now(), "model": res.model, "error": None,
                      **prog.done_patch()}
             if duration:
                 patch["duration_seconds"] = round(duration, 1)
-            self.db.update_call(cid, patch)
+            if kf is not None:
+                c = kf["counts"]
+                payload["key_facts"] = kf
+                patch.update({"key_found": c["found"], "key_verify": c["verify"], "key_missing": c["not_found"], "key_total": c["total"]})
+            self._save(payload, patch, cid)
         except Exception as exc:   # saving failed after a paid Gemini call: say so clearly
             log.error("%s: analysis ok but saving failed: %s", name, str(exc)[:300])
             self._mark_failed(cid, RuntimeError(f"analysis finished but saving failed: {exc}"))
@@ -210,6 +233,37 @@ class Worker:
         log.info("%s: done (%s, key ...%s, %d fields, %d transcript turns)", name, res.model, res.key_tail,
                  len(row.evidence), len(row.transcript))
         return "done"
+
+    @staticmethod
+    def _apply_patch(row, patch: dict) -> None:
+        """Answers that only the second listen found (and the extra income fields) join the normal fields."""
+        if not patch:
+            return
+        for key, item in patch.items():
+            row.values[key] = item["value"]
+            row.evidence[key] = item["evidence"]
+        calc, why = derive_land({k: v for k, v in row.values.items() if v})
+        for key, value in calc.items():
+            row.values[key] = value
+            row.evidence[key] = {"value": value, "confidence": "calculated", "evidence": why[key], "timestamp": ""}
+
+    def _save(self, payload: dict, patch: dict, cid: str) -> None:
+        """Save the result. If the database has no key-fact columns yet (migration 006 not run) save without them."""
+        try:
+            self.db.save_result(payload)
+        except SupabaseError as exc:
+            if "key_facts" not in str(exc):
+                raise
+            if not self._warned_kf_columns:
+                self._warned_kf_columns = True
+                log.warning("run supabase/migrations/006_key_facts.sql to store key facts; saving without them for now")
+            self.db.save_result({k: v for k, v in payload.items() if k != "key_facts"})
+        try:
+            self.db.update_call(cid, patch)
+        except SupabaseError as exc:
+            if "key_" not in str(exc):
+                raise
+            self.db.update_call(cid, {k: v for k, v in patch.items() if not k.startswith("key_")})
 
     def _mark_failed(self, call_id: str, exc: Exception) -> None:
         try:

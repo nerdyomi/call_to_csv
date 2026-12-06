@@ -1,5 +1,5 @@
 {
- "formVersion": "65",
+ "formVersion": "66",
  "fields": {
   "project_sub_type": {
    "order": 27,
@@ -1558,8 +1558,296 @@
    "type": "number",
    "options": []
   },
-  "other_farming_activities_livestock": {
+  "current_season_farming_fish": {
    "order": 138,
+   "label": "আপনি লোন নিয়ে কোন কোন মাছ চাষ করতে চান?",
+   "section": "Fish Farming Details",
+   "type": "multi",
+   "options": [
+    [
+     "tilapia",
+     "তেলাপিয়া"
+    ],
+    [
+     "rui",
+     "রুই"
+    ],
+    [
+     "catla",
+     "কাতলা"
+    ],
+    [
+     "shing",
+     "শিং মাছ"
+    ],
+    [
+     "magur",
+     "মাগুর মাছ"
+    ],
+    [
+     "carp",
+     "কার্প জাতীয় মাছ"
+    ],
+    [
+     "bata",
+     "বাটা মাছ"
+    ],
+    [
+     "pabda",
+     "পাবদা মাছ"
+    ],
+    [
+     "pangasius",
+     "পাঙ্গাস মাছ"
+    ],
+    [
+     "shrimp",
+     "চিংড়ি"
+    ],
+    [
+     "golda",
+     "গলদা চিংড়ি"
+    ],
+    [
+     "gulsha",
+     "গুলশা"
+    ],
+    [
+     "others",
+     "অন্যান্য"
+    ]
+   ]
+  },
+  "current_season_pondsize": {
+   "order": 139,
+   "label": "আপনি যেই পুকুরে মাছ চাষ করবেন তার জমির পরিমাণ:(শতক)",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "fish_project_duration": {
+   "order": 140,
+   "label": "আপনার মাছ চাষের প্রকল্প/প্রজেক্ট কত মাসের? (কত মাস:)",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "fish_project_start_month": {
+   "order": 141,
+   "label": "আপনার প্রকল্প/প্রজেক্ট শুরু হয় কোন মাসে?",
+   "section": "Fish Farming Details",
+   "type": "enum",
+   "options": [
+    [
+     "January",
+     "জানুয়ারি"
+    ],
+    [
+     "February",
+     "ফেব্রুয়ারি"
+    ],
+    [
+     "March",
+     "মার্চ"
+    ],
+    [
+     "April",
+     "এপ্রিল"
+    ],
+    [
+     "May",
+     "মে"
+    ],
+    [
+     "June",
+     "জুন"
+    ],
+    [
+     "July",
+     "জুলাই"
+    ],
+    [
+     "August",
+     "আগস্ট"
+    ],
+    [
+     "September",
+     "সেপ্টেম্বর"
+    ],
+    [
+     "October",
+     "অক্টোবর"
+    ],
+    [
+     "November",
+     "নভেম্বর"
+    ],
+    [
+     "December",
+     "ডিসেম্বর"
+    ]
+   ]
+  },
+  "prev_season_pondsize": {
+   "order": 142,
+   "label": "গত সিজনে/প্রজেক্টে যেই পুকুরে মাছ চাষ করেছিলেন তার জমির পরিমাণ:(শতক)",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "prev_season_farming_fish": {
+   "order": 143,
+   "label": "গত সিজনে/প্রজেক্টে কোন কোন মাছ চাষ করতে চান?",
+   "section": "Fish Farming Details",
+   "type": "multi",
+   "options": [
+    [
+     "tilapia",
+     "তেলাপিয়া"
+    ],
+    [
+     "rui",
+     "রুই"
+    ],
+    [
+     "catla",
+     "কাতলা"
+    ],
+    [
+     "shing",
+     "শিং মাছ"
+    ],
+    [
+     "magur",
+     "মাগুর মাছ"
+    ],
+    [
+     "carp",
+     "কার্প জাতীয় মাছ"
+    ],
+    [
+     "bata",
+     "বাটা মাছ"
+    ],
+    [
+     "pabda",
+     "পাবদা মাছ"
+    ],
+    [
+     "pangasius",
+     "পাঙ্গাস মাছ"
+    ],
+    [
+     "shrimp",
+     "চিংড়ি"
+    ],
+    [
+     "golda",
+     "গলদা চিংড়ি"
+    ],
+    [
+     "gulsha",
+     "গুলশা"
+    ],
+    [
+     "others",
+     "অন্যান্য"
+    ]
+   ]
+  },
+  "fingerling_quantity_kg": {
+   "order": 144,
+   "label": "গত সিজনে/প্রজেক্টে কত কেজি পোনা ক্রয় করেছিলেন?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "fingerlings_price": {
+   "order": 145,
+   "label": "গত সিজনে/প্রজেক্টে পোনার সর্বমোট ক্রয়মূল্য কত?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "prev_season_fish_selling_quantity": {
+   "order": 146,
+   "label": "গত সিজনে/প্রজেক্টে সর্বমোট কত মণ মাছ বিক্রি করেছিলেন?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "prev_season_fish_selling_price": {
+   "order": 147,
+   "label": "গড়ে প্রতি মণ মাছের বিক্রয় মূল্য কত ছিল?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "fish_farming_cost": {
+   "order": 148,
+   "label": "গত সিজনে/প্রজেক্টে মাছ চাষে নিম্নলিখিত কোন কোন খাতে ব্যয় করেছিলেন ?",
+   "section": "Fish Farming Details",
+   "type": "multi",
+   "options": [
+    [
+     "pond_prep",
+     "পুকুর প্রস্তুতি"
+    ],
+    [
+     "feed",
+     "মাছের ফিড/খাদ্য ব্যয়"
+    ],
+    [
+     "fertilizer_health_care",
+     "সার ওষুধ ও রোগ ব্যবস্থাপনা"
+    ],
+    [
+     "harvest&_marketing",
+     "মাছ ধরা ও বাজারজাতকরণ"
+    ],
+    [
+     "others",
+     "অন্যান্য"
+    ]
+   ]
+  },
+  "pond_preparation_cost": {
+   "order": 149,
+   "label": "পুকুর প্রস্তুতিতে আপনার কত টাকা খরচ হয়েছিল?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "feed_cost": {
+   "order": 150,
+   "label": "মাছের ফিড/খাদ্যে আপনার কত টাকা খরচ হয়েছিল?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "fertilizer_health_care_cost": {
+   "order": 151,
+   "label": "মাছের সার ওষুধ ও রোগ ব্যবস্থাপনায় আপনার কত টাকা খরচ হয়েছিল?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "harvest_marketing_cost": {
+   "order": 152,
+   "label": "মাছ ধরা ও বাজারজাতকরণে আপনার কত টাকা খরচ হয়েছিল?",
+   "section": "Fish Farming Details",
+   "type": "number",
+   "options": []
+  },
+  "other_cost_name": {
+   "order": 153,
+   "label": "অন্যান্য কোন খাতে:",
+   "section": "Fish Farming Details",
+   "type": "text",
+   "options": []
+  },
+  "other_farming_activities_livestock": {
+   "order": 154,
    "label": "আপনি আর কোন কোন গবাদী পশু পাখি পালন করেন?",
    "section": "Other Farming Activity Livestock",
    "type": "multi",
@@ -1595,98 +1883,98 @@
    ]
   },
   "sold_cows_number": {
-   "order": 139,
+   "order": 155,
    "label": "গত এক বছরে কয়টি গরু বিক্রি করেছেন?",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "sold_cows_profit": {
-   "order": 140,
+   "order": 156,
    "label": "সর্বমোট কত টাকা লাভ হয়েছিল?",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "sold_goats_number": {
-   "order": 141,
+   "order": 157,
    "label": "গত এক বছরে কয়টি ছাগল বিক্রি করেছেন?",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "sold_goat_profit": {
-   "order": 142,
+   "order": 158,
    "label": "সর্বমোট কত টাকা লাভ হয়েছিল?",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "duck_invest": {
-   "order": 143,
+   "order": 159,
    "label": "গত এক বছরে হাঁস পালনে সর্বমোট খরচ বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "duck_sell": {
-   "order": 144,
+   "order": 160,
    "label": "গত এক বছরে পালন করা সব হাঁসের  বিক্রয়মূল্য বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "poultry_invest": {
-   "order": 145,
+   "order": 161,
    "label": "গত এক বছরে পোল্ট্রি/মুরগি পালনে সর্বমোট খরচ বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "poultry_sell": {
-   "order": 146,
+   "order": 162,
    "label": "গত এক বছরে পোল্ট্রি/মুরগি পালনে বিক্রয়মূল্য বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "fisheries_invest": {
-   "order": 147,
+   "order": 163,
    "label": "গত এক বছরে মাছচাষে সর্বমোট খরচ বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "fisheries_sell": {
-   "order": 148,
+   "order": 164,
    "label": "গত এক বছরে মাছচাষের বিক্রয়মূল্য বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "others_livestock": {
-   "order": 149,
+   "order": 165,
    "label": "অন্যান্য গবাদী পশু পাখির নাম:",
    "section": "Other Farming Activity Livestock",
    "type": "text",
    "options": []
   },
   "others_livestock_invest": {
-   "order": 150,
+   "order": 166,
    "label": "গত এক বছরে এই গবাদী পশু পাখি পালনে সর্বমোট খরচ বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "others_livestock_sell": {
-   "order": 151,
+   "order": 167,
    "label": "গত এক বছরে এই গবাদী পশু পাখির বিক্রয়মূল্য বাৎসরিক:",
    "section": "Other Farming Activity Livestock",
    "type": "number",
    "options": []
   },
   "current_loan_count": {
-   "order": 152,
+   "order": 168,
    "label": "কৃষকের নিজের রানিং/চলমান লোন কয়টি?",
    "section": "Loan Details",
    "type": "enum",
@@ -1710,28 +1998,28 @@
    ]
   },
   "current_loan_amount": {
-   "order": 153,
+   "order": 169,
    "label": "সর্বমোট ঋণের টাকার পরিমাণ ?",
    "section": "Loan Details",
    "type": "number",
    "options": []
   },
   "current_loan_duration": {
-   "order": 154,
+   "order": 170,
    "label": "ঋণের মেয়াদ/সময়কাল (কত মাস) ?",
    "section": "Loan Details",
    "type": "number",
    "options": []
   },
   "current_loan_repaid_amount": {
-   "order": 155,
+   "order": 171,
    "label": "লোণের কত টাকা পরিশোধ করেছেন?",
    "section": "Loan Details",
    "type": "number",
    "options": []
   },
   "loan_access": {
-   "order": 156,
+   "order": 172,
    "label": "কোথা থেকে  লোন নিয়েছেন?",
    "section": "Loan Details",
    "type": "enum",
@@ -1763,7 +2051,7 @@
    ]
   },
   "loan_reason": {
-   "order": 157,
+   "order": 173,
    "label": "নিম্নলিখিত কোন কারণে লোনটি নিয়েছেন :",
    "section": "Loan Details",
    "type": "enum",
@@ -1835,7 +2123,7 @@
    ]
   },
   "current_spouse_loan_count": {
-   "order": 158,
+   "order": 174,
    "label": "কৃষকের স্বামী/স্ত্রীর রানিং/চলমান লোন কয়টি?",
    "section": "Loan Details",
    "type": "enum",
@@ -1859,28 +2147,28 @@
    ]
   },
   "current_spouse_loan_amount": {
-   "order": 159,
+   "order": 175,
    "label": "সর্বমোট ঋণের টাকার পরিমাণ ?",
    "section": "Loan Details",
    "type": "number",
    "options": []
   },
   "current_spouse_loan_duration": {
-   "order": 160,
+   "order": 176,
    "label": "ঋণের মেয়াদ/সময়কাল (কত মাস) ?",
    "section": "Loan Details",
    "type": "number",
    "options": []
   },
   "spouse_loan_repaid_amount": {
-   "order": 161,
+   "order": 177,
    "label": "লোণের কত টাকা পরিশোধ করেছেন?",
    "section": "Loan Details",
    "type": "number",
    "options": []
   },
   "spouse_loan_access": {
-   "order": 162,
+   "order": 178,
    "label": "কোথা থেকে লোন নিয়েছেন?",
    "section": "Loan Details",
    "type": "enum",
@@ -1912,7 +2200,7 @@
    ]
   },
   "spouse_loan_reason": {
-   "order": 163,
+   "order": 179,
    "label": "নিম্নলিখিত কোন কারণে লোনটি নিয়েছেন :",
    "section": "Loan Details",
    "type": "enum",
@@ -1984,7 +2272,7 @@
    ]
   },
   "vaccine_names": {
-   "order": 164,
+   "order": 180,
    "label": "নিম্নলিখিত কোন কোন টিকা দিয়েছেন?",
    "section": "Cow management & health",
    "type": "multi",
@@ -2016,7 +2304,7 @@
    ]
   },
   "deworming_frequency": {
-   "order": 165,
+   "order": 181,
    "label": "গরুকে বছরে কতবার কৃমিনাশক ওষুধ দেন?",
    "section": "Cow management & health",
    "type": "enum",
@@ -2052,21 +2340,21 @@
    ]
   },
   "number_of_dependents": {
-   "order": 166,
+   "order": 182,
    "label": "পরিবারের মোট সদস্য সংখ্যা ?",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "number_of_earning_members": {
-   "order": 167,
+   "order": 183,
    "label": "পরিবারের মোট  উপার্জনকারী  সদস্য সংখ্যা কতজন?",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "individual_income_sources": {
-   "order": 168,
+   "order": 184,
    "label": "কৃষিকাজ  ছাড়া কৃষকের বাকি আয়ের উৎসগুলো কি কি?",
    "section": "Income & Expense",
    "type": "multi",
@@ -2102,14 +2390,14 @@
    ]
   },
   "income_from_business": {
-   "order": 169,
+   "order": 185,
    "label": "ব্যবসা হতে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "business_type": {
-   "order": 170,
+   "order": 186,
    "label": "কোন ধরণের ব্যবসা?",
    "section": "Income & Expense",
    "type": "enum",
@@ -2141,98 +2429,98 @@
    ]
   },
   "income_from_labor": {
-   "order": 171,
+   "order": 187,
    "label": "শ্রম হতে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "labor_job_details": {
-   "order": 172,
+   "order": 188,
    "label": "কোন ধরনের শ্রম বিস্তারিত জানান?",
    "section": "Income & Expense",
    "type": "text",
    "options": []
   },
   "income_from_govt_job": {
-   "order": 173,
+   "order": 189,
    "label": "সরকারি চাকরি হতে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "govt_job_details": {
-   "order": 174,
+   "order": 190,
    "label": "কোন ধরনের চাকরি বিস্তারিত জানান?",
    "section": "Income & Expense",
    "type": "text",
    "options": []
   },
   "income_from_private_job": {
-   "order": 175,
+   "order": 191,
    "label": "বেসরকারি চাকরি হতে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "private_job_details": {
-   "order": 176,
+   "order": 192,
    "label": "কোন ধরনের চাকরি বিস্তারিত জানান?",
    "section": "Income & Expense",
    "type": "text",
    "options": []
   },
   "income_from_driving": {
-   "order": 177,
+   "order": 193,
    "label": "অটো/ভ্যান/বাস/ট্রাক/ অন্যান্য পরিবহন চালিয়ে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "income_from_stipend": {
-   "order": 178,
+   "order": 194,
    "label": "ভাতা হতে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "income_from_others": {
-   "order": 179,
+   "order": 195,
    "label": "অন্যান্য উৎস হতে আয়ের পরিমাণ (বাৎসরিক)",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "monthly_expenses": {
-   "order": 180,
+   "order": 196,
    "label": "কৃষকের মোট মাসিক ব্যয়ের পরিমান (খাদ্য, শিক্ষা, চিকিৎসা অন্যান্য সকল ব্যয়):",
    "section": "Income & Expense",
    "type": "number",
    "options": []
   },
   "how_do_you_know_the_mf": {
-   "order": 181,
+   "order": 197,
    "label": "আমাদের মার্কেট ফ্যাসিলিটেটর/ফিল্ড অফিসার /এজেন্টকে  কিভাবে চেনেন  ও সম্পর্ক?",
    "section": "MF Relation",
    "type": "text",
    "options": []
   },
   "calc_land_own_decimals": {
-   "order": 182,
+   "order": 198,
    "label": "Own land in decimals (calculated from the unit, amount and conversion)",
    "section": "Calculated",
    "type": "number",
    "options": []
   },
   "calc_land_lease_decimals": {
-   "order": 183,
+   "order": 199,
    "label": "Leased / mortgaged land in decimals (calculated)",
    "section": "Calculated",
    "type": "number",
    "options": []
   },
   "calc_land_total_decimals": {
-   "order": 184,
+   "order": 200,
    "label": "Total land in decimals (calculated)",
    "section": "Calculated",
    "type": "number",
