@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import UploadPanel from "@/components/UploadPanel";
 import ModelPicker, { useModelChoice } from "@/components/ModelPicker";
-import { foundPercent } from "@/lib/keyFacts";
+
 import { btn, CallProgress, queueCall, StatusChip, stopCall, STOPPED_NOTE, useNow } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { callLabel, fmtDateTime, fmtDuration } from "@/lib/format";
@@ -165,10 +165,7 @@ export default function CallsPage() {
                         {c.status === "done" && <div className="mt-0.5 text-xs text-slate-400">{fmtDateTime(c.finished_at)}</div>}
                         {c.status === "done" && c.key_total ? (
                           <div className="mt-1 text-xs" title="Key facts for the loan decision, double-checked">
-                            <span className={`font-semibold ${(foundPercent({ found: c.key_found ?? 0, total: c.key_total }) ?? 0) >= 80 ? "text-emerald-700" : "text-amber-700"}`}>
-                              Key facts {foundPercent({ found: c.key_found ?? 0, total: c.key_total })}%
-                            </span>
-                            <span className="text-slate-500"> · {c.key_found ?? 0} found · {c.key_verify ?? 0} verify · {c.key_missing ?? 0} not found</span>
+                            <span className="text-slate-500">Key facts: <b className="text-emerald-700">{c.key_found ?? 0}</b> found · <b className="text-amber-700">{c.key_verify ?? 0}</b> verify</span>
                           </div>
                         ) : null}
                         {c.status === "failed" && <div className="mt-0.5 max-w-[260px] truncate text-xs text-red-600" title={c.error ?? ""}>{c.error}</div>}

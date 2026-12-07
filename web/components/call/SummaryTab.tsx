@@ -3,7 +3,7 @@
 import { Card } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 import { valueLabel } from "@/lib/formLabels";
-import { countsText, foundPercent, groupFacts, STATE_LABEL, type FactState } from "@/lib/keyFacts";
+import { groupFacts, STATE_LABEL, type FactState } from "@/lib/keyFacts";
 import type { Call, CallResult } from "@/lib/types";
 
 const FACTS: [string, string][] = [
@@ -63,11 +63,9 @@ export default function SummaryTab({ call, result, onSeek, playingStamp }: {
         {kfacts && (
           <Card
             title={`Key facts for the loan decision${kfacts.loan_type_name ? ` · ${kfacts.loan_type_name} loan` : ""}`}
-            right={<span className="text-sm font-semibold tabular-nums text-slate-700">{foundPercent(kfacts.counts) ?? 0}% found</span>}
           >
             <p className="mb-3 text-sm text-slate-600">
-              <b className="text-emerald-700">{kfacts.counts.found}</b> found · <b className="text-amber-700">{kfacts.counts.verify}</b> to verify · <b className="text-slate-500">{kfacts.counts.not_found}</b> not found
-              <span className="text-slate-400"> (of {kfacts.counts.total} that apply to this loan)</span>
+              <b className="text-emerald-700">{kfacts.counts.found}</b> found · <b className="text-amber-700">{kfacts.counts.verify}</b> to verify
             </p>
             {kfacts.second_check !== "ok" && (
               <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -76,7 +74,7 @@ export default function SummaryTab({ call, result, onSeek, playingStamp }: {
             )}
             {kfacts.note && <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{kfacts.note}</div>}
             <div className="space-y-5">
-              {groupFacts(kfacts.facts).map(([group, items]) => (
+              {groupFacts(kfacts.facts.filter((f) => f.state !== "not_found")).map(([group, items]) => (
                 <div key={group}>
                   <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{group}</h3>
                   <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
@@ -113,7 +111,7 @@ export default function SummaryTab({ call, result, onSeek, playingStamp }: {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-xs text-slate-400">{countsText(kfacts.counts)}. Each of these was checked by listening to the call twice. “Verify” means the farmer was asked and answered but the two listens disagree or the answer was unclear: please listen.</p>
+            <p className="mt-3 text-xs text-slate-400">Each of these was checked by listening to the call twice. “Verify” means the farmer was asked and answered but the two listens disagree or the answer was unclear: please listen.</p>
           </Card>
         )}
 

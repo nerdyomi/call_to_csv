@@ -6,7 +6,7 @@ import { normalizeBehaviour, parseJson } from "../lib/behaviour";
 import { buildCallContext, estimateTokens } from "../lib/context";
 import { chatOnce, chatStream, stripThink } from "../lib/groq";
 import type { Call, CallResult } from "../lib/types";
-import { countsText, foundPercent, groupFacts, type KeyFact } from "../lib/keyFacts";
+import { countsText, groupFacts, type KeyFact } from "../lib/keyFacts";
 import { ago, checkPending, checkStuck, resetInfo, quotaDay, shownStatus, typicalCallCost, usedToday, type KeyModelRow, type ModelInfo } from "../lib/apiStatus";
 
 describe("recording file names", () => {
@@ -272,13 +272,8 @@ describe("check now requests", () => {
 });
 
 describe("key facts helpers", () => {
-  it("percentage counts only certain facts, never the ones to verify", () => {
-    expect(foundPercent({ found: 11, total: 14 })).toBe(79);
-    expect(foundPercent({ found: 0, total: 0 })).toBeNull();
-    expect(foundPercent(null)).toBeNull();
-  });
   it("shows the split in words", () => {
-    expect(countsText({ found: 11, verify: 2, not_found: 1 })).toBe("11 found · 2 to verify · 1 not found");
+    expect(countsText({ found: 11, verify: 2 })).toBe("11 found · 2 to verify");
   });
   it("groups facts in the order they arrive", () => {
     const f = (key: string, group: string) => ({ key, group }) as KeyFact;

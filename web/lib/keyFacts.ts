@@ -35,14 +35,9 @@ export const EXTRA_LABELS: Record<string, string> = {
 
 export const STATE_LABEL: Record<FactState, string> = { found: "Found", verify: "Verify", not_found: "Not found" };
 
-/** Share of key facts that were found with certainty, 0 to 100. Facts to verify do NOT count as found. */
-export function foundPercent(c: { found: number; total: number } | null | undefined): number | null {
-  return c && c.total > 0 ? Math.round((c.found / c.total) * 100) : null;
-}
-
-/** "11 found · 2 to verify · 1 not found" */
-export function countsText(c: { found: number; verify: number; not_found: number }): string {
-  return `${c.found} found · ${c.verify} to verify · ${c.not_found} not found`;
+/** "11 found · 2 to verify" */
+export function countsText(c: { found: number; verify: number }): string {
+  return `${c.found} found · ${c.verify} to verify`;
 }
 
 export function groupFacts(facts: KeyFact[]): [string, KeyFact[]][] {
