@@ -296,10 +296,15 @@ class GeminiExtractor:
                 time.sleep(min(1.0, max(0.0, end - time.monotonic())))
 
         try:
-            for model in (models or self.models):
+            model_list = list(models or self.models)
+            for model in model_list:
                 tried: set[int] = set()
+                overloaded = 0   # keys that stayed "busy" on this model: Google is overloaded, not this key
                 while True:
                     stop_check()
+                    if overloaded >= 2 and len(model_list) > 1:
+                        log.warning("%s: %s is busy on %d keys; moving on to the next model", rec.name, model, overloaded)
+                        break
                     k = self._pick_key(model, tried)
                     if k is None:
                         break
@@ -343,6 +348,7 @@ class GeminiExtractor:
                                     self._drop(kind, model, k, exc)
                                     break
                                 if attempt == self.s.max_retries:
+                                    overloaded += 1
                                     log.warning("%s: %s on key ...%s still failing (%s); trying next",
                                                 rec.name, model, self.tails[k], str(exc)[:100])
                                     break

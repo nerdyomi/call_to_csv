@@ -388,6 +388,28 @@ def test_overload_503_tries_next_key_but_does_not_drop_the_first(tmp_path):
     assert ex.extract(rec, "go").key_tail == "ey-0"       # key 1 was not dropped
 
 
+def test_busy_model_on_two_keys_moves_on_to_the_next_model_at_once(tmp_path):
+    cs = [FakeClient(lambda m: _err(503) if m == "m1" else None) for _ in range(4)]
+    ex, rec = _extractor(tmp_path, cs, models=("m1", "m2"))
+    r = ex.extract(rec, "go")
+    assert r.model == "m2"
+    assert sum(c.calls.count("m1") for c in cs) == 4           # 2 keys x (1 try + 1 retry), the other 2 keys were not tried
+
+
+def test_a_chosen_model_still_tries_every_key_when_busy(tmp_path):
+    cs = [FakeClient(lambda m: _err(503)) for _ in range(4)]
+    ex, rec = _extractor(tmp_path, cs, models=("m1", "m2"))
+    from google.genai import errors
+    with pytest.raises(Exception):
+        ex.extract(rec, "go", models=["m1"])
+    assert all(c.calls for c in cs)
+
+
+def test_workers_auto_follows_the_number_of_keys_with_a_cap():
+    from call_pipeline.config import _workers
+    assert _workers("auto", 4, 8) == 4 and _workers("auto", 20, 8) == 8 and _workers("auto", 0, 8) == 1
+    assert _workers("3", 10, 8) == 3 and _workers(2, 10, 8) == 2
+
 def test_fallback_model_used_when_main_model_quota_is_gone_on_all_keys(tmp_path):
     c1 = FakeClient(lambda m: _err(429, DAILY) if m == "m1" else None)
     c2 = FakeClient(lambda m: _err(429, DAILY) if m == "m1" else None)

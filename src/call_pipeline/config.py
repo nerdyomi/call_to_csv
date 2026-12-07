@@ -93,6 +93,13 @@ def _collect_api_keys() -> tuple[tuple[str, ...], tuple[str, ...]]:
     return tuple(keys), tuple(names)
 
 
+def _workers(value, n_keys: int, cap: int) -> int:
+    """`auto` = one parallel call per API key (at most `cap`); a number is used as it is."""
+    if str(value).strip().lower() == "auto":
+        return max(1, min(n_keys, cap))
+    return max(1, int(value))
+
+
 def load_settings(root: Path = PROJECT_ROOT, require_key: bool = True) -> Settings:
     load_dotenv(root / ".env")
     cfg = yaml.safe_load((root / "config" / "settings.yaml").read_text(encoding="utf-8"))
@@ -136,7 +143,7 @@ def load_settings(root: Path = PROJECT_ROOT, require_key: bool = True) -> Settin
         phone_country_prefix=str(f["phone_country_prefix"]),
         temperature=float(m["temperature"]),
         thinking_budget=m["thinking_budget"],
-        workers=int(os.getenv("PIPELINE_WORKERS", r["workers"])),
+        workers=_workers(os.getenv("PIPELINE_WORKERS", r["workers"]), len(api_keys), int(r.get("max_workers", 8))),
         requests_per_minute=int(os.getenv("PIPELINE_RPM", r["requests_per_minute"])),
         max_retries=int(r["max_retries"]),
         retry_base_seconds=float(r["retry_base_seconds"]),

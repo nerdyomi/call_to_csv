@@ -26,11 +26,12 @@ extraction:
 
 model:
   temperature: 0.0
-  fallbacks: [gemini-3.6-flash]     # tried (on every key) when the main model's quota is used up; override with GEMINI_FALLBACK_MODELS
+  fallbacks: [gemini-3.6-flash, gemini-3.5-flash-lite]   # tried (on every key) when the main model's quota is used up; override with GEMINI_FALLBACK_MODELS
   thinking_budget: null             # null = model default, 0 = off (where supported), N = token cap
 
 run:
-  workers: 2                        # parallel calls; keep low on the free tier
+  workers: auto                     # parallel calls: "auto" = one per API key in .env, or a fixed number
+  max_workers: 8                    # upper limit for "auto"
   request_timeout_seconds: 300     # a Gemini request that receives nothing for this long is cut; the next key is tried
   call_time_limit_minutes: 15      # one call gives up after this long and is marked failed (0 = no limit)
   requests_per_minute: 8            # client-side throttle; free tier limits are strict
