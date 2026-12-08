@@ -110,3 +110,10 @@ On the API status page, **Check now** (per key) and **Check all keys** send one 
 
 `config/key_facts.yaml` lists the fields that matter for the loan decision: shared by every loan type, plus extras for crop/vegetable/fruit, livestock and fish loans. After the normal extraction the worker listens to the call a second time for only these fields (it does not see the first answers), using `prompts/key_facts_prompt.md`, and compares the two. Each fact ends as **found**, **verify** (asked and answered but unclear, or the two listens disagree: shown as a best guess) or **not found**; questions the form would not have asked are not counted. Totals (yearly income, income minus expenses, land in decimals) are calculated by code. Shown at the top of the Summary tab; the Calls list shows the percentage found. Needs `supabase/migrations/006_key_facts.sql`; the second check costs one extra Gemini request per call. The form is now version 66 (fish questions added).
 
+
+## Loans tab (group KYC sheet + decisions)
+The **Loans** tab lists loan requests from the group KYC sheet as cards, each marked *Not uploaded yet*, *Uploaded, not evaluated* or *Uploaded and evaluated* (matched by the last 10 digits of the phone). Opening a card shows the CEX agent's note beside the AI's summary, the sheet's loan details, the AI's key facts, and Approve / Reject / Needs verification buttons (changeable any time, stored with who and when). **Decision export** downloads all loans as JSON or CSV (farmer id, loan id, group number, phone, MF name, decision).
+
+One-time setup, and again whenever the sheet changes:
+1. Run `supabase/migrations/007_loans.sql` in Supabase (only adds a table).
+2. Export the sheet as CSV into `ref/` (that folder is git-ignored: it holds real farmer data), then: `python -m call_pipeline import-loans "ref/<sheet>.csv" --groups 233-253` (leave out `--groups` for every row). Importing again updates the sheet columns by Fund ID and **keeps every decision**.

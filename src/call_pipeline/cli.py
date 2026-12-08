@@ -30,6 +30,10 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("rebuild", help="rewrite the CSVs from cached results, no API calls")
 
+    il = sub.add_parser("import-loans", help="load loan requests from the group KYC sheet (CSV) into the website's Loans tab")
+    il.add_argument("csv", type=Path, help="the sheet exported as CSV")
+    il.add_argument("--groups", help="only these group numbers, e.g. 233-253 (default: every row)")
+
     e = sub.add_parser("evaluate", help="score output/ against hand-filled CEX sheets")
     e.add_argument("--truth", nargs="+", required=True, type=Path, help="one or more hand-filled CEX csv files")
 
@@ -75,6 +79,15 @@ def main(argv: list[str] | None = None) -> None:
             Worker(db, lambda: GeminiExtractor(s, system_prompt, response_schema, on_event=reporter.event), schema, s).run(once=args.once)
         finally:
             reporter.stop()
+    elif args.cmd == "import-loans":
+        from . import loansheet
+        from .supa import Supa
+        s = load_settings(require_key=False)
+        groups = loansheet.parse_group_range(args.groups) if args.groups else None
+        out = loansheet.import_loans(Supa(s), args.csv, groups)
+        for w in out["warnings"]:
+            print("warning:", w)
+        print(f"{out['imported']} loan(s) imported or updated from {len(out['groups'])} group(s). Decisions already made were kept.")
     elif args.cmd == "rebuild":
         s = load_settings(require_key=False)
         print(f"{pipeline.rebuild(s)} rows written to {s.output_dir / s.main_csv}")

@@ -6,6 +6,7 @@ import { normalizeBehaviour, parseJson } from "../lib/behaviour";
 import { buildCallContext, estimateTokens } from "../lib/context";
 import { chatOnce, chatStream, stripThink } from "../lib/groq";
 import type { Call, CallResult } from "../lib/types";
+import { exportCsv, exportJson, exportRows, indexCalls, last10, matchesSearch, recordingFor, sortLoans, type Loan } from "../lib/loans";
 import { countsText, groupFacts, type KeyFact } from "../lib/keyFacts";
 import { ago, checkPending, checkStuck, resetInfo, quotaDay, shownStatus, typicalCallCost, usedToday, type KeyModelRow, type ModelInfo } from "../lib/apiStatus";
 
@@ -278,5 +279,67 @@ describe("key facts helpers", () => {
   it("groups facts in the order they arrive", () => {
     const f = (key: string, group: string) => ({ key, group }) as KeyFact;
     expect(groupFacts([f("a", "Loan"), f("b", "Land"), f("c", "Loan")]).map(([g, x]) => [g, x.length])).toEqual([["Loan", 2], ["Land", 1]]);
+  });
+});
+
+describe("loans", () => {
+  const loan = (o: Partial<Loan>): Loan => ({
+    fund_id: "1", group_id: 233, farmer_id: "F1", farmer_name: "Rana", phone: "1745139322", portfolio: "Cow", fund_status: "Pending",
+    approval_status: null, requested_amount: 20000, approved_amount: 0, repayment_history: null, mf_name: "MF, One", district: null,
+    upazila: null, call_status: [], connected: false, cex_note: null, call_date: null, agent: null, group_created: null, sheet_row: 1,
+    decision: "pending", decision_at: null, decision_by: null, ...o,
+  });
+  const call = (phone: string, status: string, created: string) => ({ id: phone + created, phone, status, created_at: created, finished_at: null }) as never;
+
+  it("matches the sheet's 10 digits to the 880... phone of a call", () => {
+    expect(last10("8801745139322")).toBe("1745139322");
+    expect(last10("01745139322")).toBe("1745139322");
+    expect(last10("1745139322")).toBe("1745139322");
+    expect(last10(null)).toBe("");
+  });
+
+  it("shows the three recording states", () => {
+    const idx = indexCalls([
+      call("8801745139322", "uploaded", "2026-12-01"), call("8801745139322", "done", "2026-12-02"),
+      call("8801700000001", "uploaded", "2026-12-03"), call("8801700000002", "failed", "2026-12-03"),
+    ]);
+    expect(recordingFor(loan({}), idx).state).toBe("evaluated");
+    expect(recordingFor(loan({}), idx).call?.status).toBe("done");
+    expect(recordingFor(loan({ phone: "1700000001" }), idx).state).toBe("uploaded");
+    expect(recordingFor(loan({ phone: "1700000002" }), idx).detail).toBe("last evaluation failed");
+    expect(recordingFor(loan({ phone: "1999999999" }), idx).state).toBe("not_uploaded");
+    expect(recordingFor(loan({ phone: null }), idx).state).toBe("not_uploaded");
+  });
+
+  it("uses the newest evaluated call when a farmer has several", () => {
+    const idx = indexCalls([call("8801745139322", "done", "2026-12-01"), call("8801745139322", "done", "2026-12-05")]);
+    expect(recordingFor(loan({}), idx).call?.created_at).toBe("2026-12-05");
+  });
+
+  it("sorts by loan id as numbers, group, phone and sheet order", () => {
+    const l = [loan({ fund_id: "100", group_id: 234, phone: "1900000000", sheet_row: 1 }), loan({ fund_id: "20", group_id: 233, phone: "1700000000", sheet_row: 2 })];
+    expect(sortLoans(l, "fund").map((x) => x.fund_id)).toEqual(["20", "100"]);
+    expect(sortLoans(l, "group").map((x) => x.group_id)).toEqual([233, 234]);
+    expect(sortLoans(l, "phone").map((x) => x.phone)).toEqual(["1700000000", "1900000000"]);
+    expect(sortLoans(l, "sheet").map((x) => x.fund_id)).toEqual(["100", "20"]);
+    expect(sortLoans(l, "fund", true).map((x) => x.fund_id)).toEqual(["100", "20"]);
+  });
+
+  it("searches name, phone, loan id and group", () => {
+    expect(matchesSearch(loan({}), "rana")).toBe(true);
+    expect(matchesSearch(loan({}), "17451")).toBe(true);
+    expect(matchesSearch(loan({}), "233")).toBe(true);
+    expect(matchesSearch(loan({}), "zzz")).toBe(false);
+    expect(matchesSearch(loan({}), "")).toBe(true);
+  });
+
+  it("exports every loan with the six fields, pending ones too", () => {
+    const l = [loan({}), loan({ fund_id: "2", decision: "approved" })];
+    expect(Object.keys(exportRows(l)[0])).toEqual(["farmer_id", "loan_id", "group_number", "phone", "mf_name", "decision"]);
+    expect(JSON.parse(exportJson(l)).map((r: { decision: string }) => r.decision)).toEqual(["pending", "approved"]);
+    const csv = exportCsv(l);
+    expect(csv.startsWith("\ufefffarmer_id,loan_id")).toBe(true);
+    expect(csv).toContain('"MF, One"');
+    expect(csv.trim().split("\r\n")).toHaveLength(3);
   });
 });
