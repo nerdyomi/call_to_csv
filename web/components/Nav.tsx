@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 const LINKS = [
   { href: "/", label: "Calls" },
+  { href: "/loans", label: "Loans" },
   { href: "/sheet", label: "All calls sheet" },
   { href: "/chat", label: "Ask AI (all calls)" },
   { href: "/apis", label: "API status" },

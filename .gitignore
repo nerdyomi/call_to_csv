@@ -22,3 +22,6 @@ web/.next/
 .env.local
 .env*.local
 *.local
+
+# loan sheets with real farmer names and phone numbers
+ref/
