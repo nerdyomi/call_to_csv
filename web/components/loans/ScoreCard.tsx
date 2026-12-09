@@ -8,7 +8,7 @@ export default function ScoreCard({ score }: { score: LoanScore | null }) {
   const [open, setOpen] = useState(false);
   const tier = score?.scores.Tier;
   return (
-    <Card title="Score from iScore" right={tier ? <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-white">Tier {String(tier).replace(/^T/i, "")}</span> : undefined}>
+    <Card title="iCore Score" right={tier ? <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-white">Tier {String(tier).replace(/^T/i, "")}</span> : undefined}>
       {!score ? (
         <p className="text-sm text-slate-500">No score has been loaded for this loan yet.</p>
       ) : (

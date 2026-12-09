@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { btn } from "@/components/ui";
 import { DecisionChip, RecordingChip } from "@/components/loans/chips";
 import {
-  DECISION_LABEL, DECISIONS, exportCsv, exportJson, indexCalls, matchesSearch, RECORDING_LABEL, recordingFor, SEARCH_LABEL, sortLoans, SORT_LABEL, taka,
+  DECISION_LABEL, DECISIONS, DEFAULT_FILTERS, exportCsv, FILTERS_KEY, isFiltered, parseFilters, exportJson, indexCalls, matchesSearch, RECORDING_LABEL, recordingFor, SEARCH_LABEL, sortLoans, SORT_LABEL, taka,
   type CallLite, type Decision, type Loan, type RecordingState, type SearchField, type SortKey,
 } from "@/lib/loans";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -70,6 +70,20 @@ export default function LoansPage() {
   const [field, setField] = useState<SearchField>("all");
   const [pickedGroups, setPickedGroups] = useState<number[]>([]);
   const [format, setFormat] = useState<"csv" | "json">("csv");
+
+  // the filters are kept for this browser tab: open a loan, decide, come back, and they are still there
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const f = parseFilters(sessionStorage.getItem(FILTERS_KEY));
+    setSearch(f.search); setField(f.field); setSort(f.sort); setDesc(f.desc); setRec(f.rec); setDec(f.dec); setPickedGroups(f.groups); setFormat(f.format);
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    sessionStorage.setItem(FILTERS_KEY, JSON.stringify({ search, field, sort, desc, rec, dec, groups: pickedGroups, format }));
+  }, [restored, search, field, sort, desc, rec, dec, pickedGroups, format]);
+  const filtered = isFiltered({ ...DEFAULT_FILTERS, search, rec, dec, groups: pickedGroups });
+  const clearFilters = () => { setSearch(""); setRec("all"); setDec("all"); setPickedGroups([]); };
 
   const load = useCallback(async () => {
     const [l, c] = await Promise.all([
@@ -161,6 +175,13 @@ export default function LoansPage() {
           {(Object.keys(RECORDING_LABEL) as RecordingState[]).map((k) => <option key={k} value={k}>{RECORDING_LABEL[k]} ({count((x) => x.rec.state === k)})</option>)}
         </select>
       </div>
+
+      {filtered && !loading && (
+        <div className="flex items-center gap-3 text-sm text-slate-600">
+          Showing {shown.length} of {loans.length} loans.
+          <button className={btn.link} onClick={clearFilters}>Clear filters</button>
+        </div>
+      )}
 
       {loading ? (
         <p className="py-16 text-center text-slate-500"><span className="spinner" /> Loading…</p>

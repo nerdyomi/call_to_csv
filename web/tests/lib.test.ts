@@ -7,6 +7,7 @@ import { buildCallContext, estimateTokens } from "../lib/context";
 import { chatOnce, chatStream, stripThink } from "../lib/groq";
 import type { Call, CallResult } from "../lib/types";
 import { farmingTotalKey, fmtScore, fullSections, headlineRows } from "../lib/scores";
+import { DEFAULT_FILTERS, isFiltered, parseFilters } from "../lib/loans";
 import { exportCsv, exportJson, exportRows, indexCalls, last10, matchesSearch, recordingFor, sortLoans, type Loan } from "../lib/loans";
 import { countsText, groupFacts, type KeyFact } from "../lib/keyFacts";
 import { ago, checkPending, checkStuck, resetInfo, quotaDay, shownStatus, typicalCallCost, usedToday, type KeyModelRow, type ModelInfo } from "../lib/apiStatus";
@@ -381,5 +382,24 @@ describe("loan scores", () => {
     expect(s.map((x) => x.title)).toEqual(["Generic score", "Farming score", "Totals and previous loans"]);
     expect(s[1].rows.map((r) => r.key)).toEqual(["Total_crop_Farming_Score"]);
     expect(s[0].rows[0].key).toBe("Personal");
+  });
+});
+
+describe("remembered loan filters", () => {
+  it("round-trips what the page saves", () => {
+    const f = { search: "rana", field: "name", sort: "group", desc: true, rec: "uploaded", dec: "pending", groups: [233, 240], format: "json" };
+    expect(parseFilters(JSON.stringify(f))).toEqual(f);
+  });
+  it("falls back to the defaults for nothing, junk or unknown values", () => {
+    expect(parseFilters(null)).toEqual(DEFAULT_FILTERS);
+    expect(parseFilters("not json")).toEqual(DEFAULT_FILTERS);
+    expect(parseFilters('{"field":"bogus","sort":"x","rec":"y","dec":"z","groups":["a",5],"format":"xml","desc":"yes"}')).toEqual({ ...DEFAULT_FILTERS, groups: [5] });
+  });
+  it("knows when something is filtered", () => {
+    expect(isFiltered(DEFAULT_FILTERS)).toBe(false);
+    expect(isFiltered({ ...DEFAULT_FILTERS, sort: "phone", desc: true, format: "json" })).toBe(false);
+    expect(isFiltered({ ...DEFAULT_FILTERS, search: " x " })).toBe(true);
+    expect(isFiltered({ ...DEFAULT_FILTERS, groups: [233] })).toBe(true);
+    expect(isFiltered({ ...DEFAULT_FILTERS, dec: "approved" })).toBe(true);
   });
 });

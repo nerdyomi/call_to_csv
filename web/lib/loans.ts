@@ -146,6 +146,37 @@ function csvCell(v: string | number | null): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+// ------------------------------------------------------------------ filters that survive a visit to a loan
+export interface LoanFilters {
+  search: string; field: SearchField; sort: SortKey; desc: boolean;
+  rec: RecordingState | "all"; dec: Decision | "all"; groups: number[]; format: "csv" | "json";
+}
+export const DEFAULT_FILTERS: LoanFilters = { search: "", field: "all", sort: "sheet", desc: false, rec: "all", dec: "all", groups: [], format: "csv" };
+export const FILTERS_KEY = "loans-filters";
+
+/** Saved filters, checked field by field: anything unknown or damaged falls back to the default. */
+export function parseFilters(raw: string | null): LoanFilters {
+  const f: LoanFilters = { ...DEFAULT_FILTERS };
+  if (!raw) return f;
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(raw); } catch { return f; }
+  if (!o || typeof o !== "object") return f;
+  if (typeof o.search === "string") f.search = o.search;
+  if (typeof o.field === "string" && o.field in SEARCH_LABEL) f.field = o.field as SearchField;
+  if (typeof o.sort === "string" && o.sort in SORT_LABEL) f.sort = o.sort as SortKey;
+  if (typeof o.desc === "boolean") f.desc = o.desc;
+  if (o.rec === "all" || (typeof o.rec === "string" && o.rec in RECORDING_LABEL)) f.rec = o.rec as LoanFilters["rec"];
+  if (o.dec === "all" || (typeof o.dec === "string" && (DECISIONS as string[]).includes(o.dec))) f.dec = o.dec as LoanFilters["dec"];
+  if (Array.isArray(o.groups)) f.groups = o.groups.filter((g): g is number => typeof g === "number");
+  if (o.format === "csv" || o.format === "json") f.format = o.format;
+  return f;
+}
+
+/** True when anything is filtered (sorting and the export format are not filters). */
+export function isFiltered(f: LoanFilters): boolean {
+  return !!f.search.trim() || f.rec !== "all" || f.dec !== "all" || f.groups.length > 0;
+}
+
 /** A BOM makes Bangla names readable in Excel. */
 export function exportCsv(loans: Loan[]): string {
   const rows = exportRows(loans);
