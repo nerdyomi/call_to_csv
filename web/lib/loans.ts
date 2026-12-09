@@ -96,12 +96,30 @@ export function sortLoans(loans: Loan[], key: SortKey, desc = false): Loan[] {
   return desc ? out.reverse() : out;
 }
 
-/** Text search over the things a person types: name, phone, loan id, group, farmer id, MF name. */
-export function matchesSearch(l: Loan, q: string): boolean {
+export type SearchField = "all" | "name" | "phone" | "loan" | "group" | "mf" | "farmer" | "portfolio";
+export const SEARCH_LABEL: Record<SearchField, string> = {
+  all: "Everything", name: "Farmer name", phone: "Phone", loan: "Loan ID", group: "Group", mf: "MF name", farmer: "Farmer ID", portfolio: "Portfolio",
+};
+
+function searchValues(l: Loan, field: SearchField): (string | null)[] {
+  const g = l.group_id != null ? String(l.group_id) : "";
+  switch (field) {
+    case "name": return [l.farmer_name];
+    case "phone": return [l.phone, l.phone ? `0${l.phone}` : null];
+    case "loan": return [l.fund_id];
+    case "group": return [g];
+    case "mf": return [l.mf_name];
+    case "farmer": return [l.farmer_id];
+    case "portfolio": return [l.portfolio];
+    default: return [l.farmer_name, l.phone, l.fund_id, g, l.farmer_id, l.mf_name, l.portfolio];
+  }
+}
+
+/** Text search, in one field (name, phone, loan id, group, MF, ...) or in all of them. */
+export function matchesSearch(l: Loan, q: string, field: SearchField = "all"): boolean {
   const s = q.trim().toLowerCase();
   if (!s) return true;
-  return [l.farmer_name, l.phone, l.fund_id, l.group_id != null ? String(l.group_id) : "", l.farmer_id, l.mf_name, l.portfolio]
-    .some((v) => (v ?? "").toLowerCase().includes(s));
+  return searchValues(l, field).some((v) => (v ?? "").toLowerCase().includes(s));
 }
 
 export function taka(n: number | null | undefined): string {

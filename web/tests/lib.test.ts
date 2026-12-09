@@ -333,6 +333,17 @@ describe("loans", () => {
     expect(matchesSearch(loan({}), "")).toBe(true);
   });
 
+  it("can search in just one field", () => {
+    const l = loan({ farmer_name: "Rana", fund_id: "78280", group_id: 233, phone: "1745139322", mf_name: "Karim" });
+    expect(matchesSearch(l, "233", "group")).toBe(true);
+    expect(matchesSearch(l, "233", "loan")).toBe(false);
+    expect(matchesSearch(l, "78280", "loan")).toBe(true);
+    expect(matchesSearch(l, "78280", "phone")).toBe(false);
+    expect(matchesSearch(l, "01745", "phone")).toBe(true);
+    expect(matchesSearch(l, "karim", "mf")).toBe(true);
+    expect(matchesSearch(l, "karim", "name")).toBe(false);
+  });
+
   it("exports every loan with the six fields, pending ones too", () => {
     const l = [loan({}), loan({ fund_id: "2", decision: "approved" })];
     expect(Object.keys(exportRows(l)[0])).toEqual(["farmer_id", "loan_id", "group_number", "phone", "mf_name", "decision"]);
