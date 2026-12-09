@@ -6,6 +6,7 @@ import { normalizeBehaviour, parseJson } from "../lib/behaviour";
 import { buildCallContext, estimateTokens } from "../lib/context";
 import { chatOnce, chatStream, stripThink } from "../lib/groq";
 import type { Call, CallResult } from "../lib/types";
+import { farmingTotalKey, fmtScore, fullSections, headlineRows } from "../lib/scores";
 import { exportCsv, exportJson, exportRows, indexCalls, last10, matchesSearch, recordingFor, sortLoans, type Loan } from "../lib/loans";
 import { countsText, groupFacts, type KeyFact } from "../lib/keyFacts";
 import { ago, checkPending, checkStuck, resetInfo, quotaDay, shownStatus, typicalCallCost, usedToday, type KeyModelRow, type ModelInfo } from "../lib/apiStatus";
@@ -352,5 +353,33 @@ describe("loans", () => {
     expect(csv.startsWith("\ufefffarmer_id,loan_id")).toBe(true);
     expect(csv).toContain('"MF, One"');
     expect(csv.trim().split("\r\n")).toHaveLength(3);
+  });
+});
+
+describe("loan scores", () => {
+  const maize = { Tier: "T3", Total_Generic_Score: 190.22, Total_crop_Farming_Score: 466, Total_Score: 656, Prev_Loan_Count: 1, Prev_Total_Disbursed: 50000, Loan_Gap_Days: 143, Final_Score: 708, Personal: 10 };
+
+  it("shows generic, farming, total and final first, plus the previous loans only when there were some", () => {
+    expect(headlineRows(maize).map((r) => r.key)).toEqual(["Total_Generic_Score", "Total_crop_Farming_Score", "Total_Score", "Prev_Loan_Count", "Prev_Total_Disbursed", "Loan_Gap_Days", "Final_Score"]);
+    const none = { ...maize, Prev_Loan_Count: 0 };
+    expect(headlineRows(none).map((r) => r.key)).toEqual(["Total_Generic_Score", "Total_crop_Farming_Score", "Total_Score", "Final_Score"]);
+    expect(headlineRows({ Final_Score: 5 }).map((r) => r.key)).toEqual(["Final_Score"]);
+  });
+
+  it("finds the portfolio's own farming total", () => {
+    expect(farmingTotalKey({ Total_cow_Farming_Score: 3 })).toBe("Total_cow_Farming_Score");
+    expect(headlineRows({ Total_cow_Farming_Score: 3, Final_Score: 9 })[0].label).toBe("Total cow farming score");
+    expect(farmingTotalKey({ Final_Score: 1 })).toBeNull();
+  });
+
+  it("formats values and lists everything in sections", () => {
+    expect(fmtScore("Prev_Total_Disbursed", 50000)).toBe("৳ 50,000");
+    expect(fmtScore("Final_Score", 708.456)).toBe("708.46");
+    expect(fmtScore("Tier", "T3")).toBe("T3");
+    expect(fmtScore("Final_Score", undefined)).toBe("—");
+    const s = fullSections(maize);
+    expect(s.map((x) => x.title)).toEqual(["Generic score", "Farming score", "Totals and previous loans"]);
+    expect(s[1].rows.map((r) => r.key)).toEqual(["Total_crop_Farming_Score"]);
+    expect(s[0].rows[0].key).toBe("Personal");
   });
 });

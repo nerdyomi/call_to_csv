@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { btn, Card } from "@/components/ui";
 import { DecisionChip, RecordingChip } from "@/components/loans/chips";
+import ScoreCard from "@/components/loans/ScoreCard";
+import type { LoanScore } from "@/lib/scores";
 import { fmtDateTime } from "@/lib/format";
 import { valueLabel } from "@/lib/formLabels";
 import { DECISION_LABEL, last10, recordingFor, taka, type CallLite, type Decision, type Loan } from "@/lib/loans";
@@ -48,6 +50,7 @@ export default function LoanPage() {
   const [result, setResult] = useState<CallResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [score, setScore] = useState<LoanScore | null>(null);
 
   const load = useCallback(async () => {
     const { data, error: e } = await sb.from("loans").select("*").eq("fund_id", id).maybeSingle();
@@ -55,6 +58,8 @@ export default function LoanPage() {
     if (!data) { setMissing(true); return; }
     const l = data as Loan;
     setLoan(l);
+    // the score card is optional: without migration 008 or an imported score it simply says there is none
+    sb.from("loan_scores").select("*").eq("fund_id", id).maybeSingle().then(({ data: s }) => setScore((s as LoanScore | null) ?? null));
     const key = last10(l.phone);
     if (key.length < 10) return;
     const c = await sb.from("calls").select("id,phone,status,created_at,finished_at").like("phone", `%${key}`).order("created_at", { ascending: false });
@@ -124,6 +129,8 @@ export default function LoanPage() {
             : "Not decided yet. You can change the decision any time."}
         </p>
       </Card>
+
+      <ScoreCard score={score} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="CEX agent's note">

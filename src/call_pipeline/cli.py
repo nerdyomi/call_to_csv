@@ -30,6 +30,9 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("rebuild", help="rewrite the CSVs from cached results, no API calls")
 
+    isc = sub.add_parser("import-scores", help="load credit scores from the scoring workbook (.xlsx) for the loans in the Loans tab")
+    isc.add_argument("xlsx", type=Path, help="the workbook with the <Portfolio>_scores sheets")
+
     il = sub.add_parser("import-loans", help="load loan requests from the group KYC sheet (CSV) into the website's Loans tab")
     il.add_argument("csv", type=Path, help="the sheet exported as CSV")
     il.add_argument("--groups", help="only these group numbers, e.g. 233-253 (default: every row)")
@@ -88,6 +91,14 @@ def main(argv: list[str] | None = None) -> None:
         for w in out["warnings"]:
             print("warning:", w)
         print(f"{out['imported']} loan(s) imported or updated from {len(out['groups'])} group(s). Decisions already made were kept.")
+    elif args.cmd == "import-scores":
+        from . import scoresheet
+        from .supa import Supa
+        s = load_settings(require_key=False)
+        out = scoresheet.import_scores(Supa(s), args.xlsx)
+        for n in out["notes"]:
+            print("note:", n)
+        print(f"Scores imported for {out["imported"]} of {out["loans"]} loans; {out["without_score"]} loan(s) have no score in this workbook.")
     elif args.cmd == "rebuild":
         s = load_settings(require_key=False)
         print(f"{pipeline.rebuild(s)} rows written to {s.output_dir / s.main_csv}")

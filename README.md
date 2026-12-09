@@ -117,3 +117,6 @@ The **Loans** tab lists loan requests from the group KYC sheet as cards, each ma
 One-time setup, and again whenever the sheet changes:
 1. Run `supabase/migrations/007_loans.sql` in Supabase (only adds a table).
 2. Export the sheet as CSV into `ref/` (that folder is git-ignored: it holds real farmer data), then: `python -m call_pipeline import-loans "ref/<sheet>.csv" --groups 233-253` (leave out `--groups` for every row). Importing again updates the sheet columns by Fund ID and **keeps every decision**.
+
+### Credit scores on the loan page
+Each loan's page has a **Score from iScore** card (headline scores, with a "Full score list" that expands). Setup: run `supabase/migrations/008_loan_scores.sql`, put the scoring workbook in `credit_scores/` (git-ignored: real farmer data), then `python -m call_pipeline import-scores "credit_scores/<workbook>.xlsx"`. It reads the `<Portfolio>_scores` sheets and matches `Loan_Request_ID` to the loan's Fund ID, for the loans already in the Loans tab. Run it again to refresh. (Later, the live scoring API can fill the same `loan_scores` table.)
