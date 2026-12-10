@@ -17,7 +17,7 @@ audio:
 # Recording file names look like 20261025-114133_IFARMERR__4004_01745196254-all.mp3
 # (date/time part is optional: a bare 01762709049.mp3 still gives the phone number)
 filename:
-  regex: '^(?:(?P<date>\d{8})-(?P<time>\d{6})_.*?_)?(?P<phone>0?1\d{9})(?:-.*)?$'
+  regex: '^(?:(?:\d+_)?(?P<date>\d{8})-(?P<time>\d{6})_(?:.*?_)?)?(?P<phone>0?1\d{9})(?:[-\s(].*)?$'
   timezone_offset: "+0600"
   phone_country_prefix: "88"
 

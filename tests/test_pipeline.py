@@ -164,6 +164,20 @@ def test_metadata_from_filename():
     assert meta["Duration (seconds)"] == "720"
 
 
+@pytest.mark.parametrize("name,phone,started", [
+    ("20261107-144819_01817381876.mp3", "8801817381876", "2026-11-07 14:48:19 +0600"),
+    ("78068_20261209-124037_01306624091.mp3", "8801306624091", "2026-12-09 12:40:37 +0600"),
+    ("20261108-122942_01819703482 (1).mp3", "8801819703482", "2026-11-08 12:29:42 +0600"),
+    ("20261019-115827_IFARMERR__4007_01306864545-all.mp3", "8801306864545", "2026-10-19 11:58:27 +0600"),
+    ("01762709049.mp3", "8801762709049", None),
+])
+def test_metadata_from_filename_formats(name, phone, started):
+    s = load_settings(require_key=False)
+    meta = audio.metadata_from_filename(name, s.filename_regex, s.timezone_offset, s.phone_country_prefix, None)
+    assert meta["Phone"] == phone
+    assert meta.get("Started at") == started
+
+
 class FakeExtractor:
     def __init__(self):
         self.calls = 0
