@@ -16,6 +16,7 @@ export interface Call {
   attempts: number;
   model: string | null;
   requested_model?: string | null; // exists after migration 004
+  skip_second_listen?: boolean; // exists after migration 009
   key_found?: number | null; // exist after migration 006
   key_verify?: number | null;
   key_missing?: number | null;

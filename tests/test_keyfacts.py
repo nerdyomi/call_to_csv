@@ -199,3 +199,15 @@ def test_loan_type_found_only_by_the_second_listen_selects_the_right_facts(s):
     assert out["loan_type"] == "Fish-5" and out["loan_type_name"] == "Fish"
     assert "feed_cost" in keys and "item_name_fish" in keys
     assert "yield" not in keys and "item_name_crops" not in keys     # a crop question for a fish loan: hidden by the form
+
+
+def test_skip_makes_no_second_request_and_the_first_listen_stands(s):
+    st, schema, cfg = s
+
+    class MustNotBeCalled:
+        def extract(self, *a, **k):
+            raise AssertionError("the second listen must not run when it is switched off")
+
+    out = kf.check(MustNotBeCalled(), type("R", (), {"name": "a.mp3"})(), cfg, schema, "base",
+                   {"project_sub_type": "Crop-6", "loan_amount": "40000"}, {}, None, skip=True)
+    assert out["second_check"] == "skipped" and out["usage"] is None and out["counts"]["found"] >= 1

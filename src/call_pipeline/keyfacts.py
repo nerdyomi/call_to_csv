@@ -313,7 +313,7 @@ def reconcile(cfg: dict, schema: Schema, facts: list[Fact], values: dict[str, st
 
 # ------------------------------------------------------------------------------------------------ run
 def check(extractor, rec, cfg: dict, schema: Schema, base_prompt: str, values: dict[str, str], evidence: dict[str, dict],
-          models: list[str] | None = None, should_stop=None, on_status=None) -> dict:
+          models: list[str] | None = None, should_stop=None, on_status=None, skip: bool = False) -> dict:
     """Second, independent listen for the key facts of this call's loan type, then reconcile.
 
     Never raises for a Gemini problem (the call still finishes; the result says the second check did not run).
@@ -326,12 +326,16 @@ def check(extractor, rec, cfg: dict, schema: Schema, base_prompt: str, values: d
     unit = (values.get("farmland") or "").strip() or None
     facts = facts_for(cfg, schema, loan_type if info else None, unit)
     try:
-        res = extractor.extract(rec, INSTRUCTION, models=models, should_stop=should_stop, on_status=on_status,
-                                system_prompt=build_prompt(base_prompt, cfg, schema, facts),
-                                response_schema=build_response_schema(facts))
-        items = (res.data or {}).get("facts") or []
-        out = reconcile(cfg, schema, facts, values, evidence, items, "ok")
-        out["model"], out["usage"] = res.model, res.usage
+        if skip:   # switched off: no second request, the first listen stands alone
+            out = reconcile(cfg, schema, facts, values, evidence, None, "skipped")
+            out["usage"] = None
+        else:
+            res = extractor.extract(rec, INSTRUCTION, models=models, should_stop=should_stop, on_status=on_status,
+                                    system_prompt=build_prompt(base_prompt, cfg, schema, facts),
+                                    response_schema=build_response_schema(facts))
+            items = (res.data or {}).get("facts") or []
+            out = reconcile(cfg, schema, facts, values, evidence, items, "ok")
+            out["model"], out["usage"] = res.model, res.usage
     except Cancelled:
         raise
     except Exception as exc:

@@ -69,7 +69,9 @@ export default function SummaryTab({ call, result, onSeek, playingStamp }: {
             </p>
             {kfacts.second_check !== "ok" && (
               <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                The second, focused check did not run{kfacts.error ? ` (${kfacts.error.slice(0, 120)})` : ""}, so these come from the first listen only. Evaluate again to double-check them.
+                {kfacts.second_check === "skipped"
+                  ? "The second listen was switched off for this evaluation, so these come from the first listen only. Evaluate again with it on to double-check them."
+                  : `The second, focused check did not run${kfacts.error ? ` (${kfacts.error.slice(0, 120)})` : ""}, so these come from the first listen only. Evaluate again to double-check them.`}
               </div>
             )}
             {kfacts.note && <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{kfacts.note}</div>}

@@ -175,9 +175,11 @@ class Worker:
                 row = build_row(res.data, self.schema)
                 kf = None
                 if self.kf_cfg:   # second, independent listen for the loan-decision fields
-                    prog.set("keyfacts", 94, force=True)
+                    skip = bool(call.get("skip_second_listen"))   # switched off on the website: saves one Gemini request
+                    if not skip:
+                        prog.set("keyfacts", 94, force=True)
                     kf = keyfacts.check(extractor, rec, self.kf_cfg, self.schema, self.kf_prompt, row.values, row.evidence,
-                                        models=extra.get("models"), should_stop=stopped)
+                                        models=extra.get("models"), should_stop=stopped, skip=skip)
                     self._apply_patch(row, kf.pop("fields_patch", {}))
         except Cancelled:
             log.info("%s: stopped from the website; nothing saved", name)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import UploadPanel from "@/components/UploadPanel";
-import ModelPicker, { useModelChoice } from "@/components/ModelPicker";
+import ModelPicker, { SecondListenToggle, useModelChoice, useSecondListen } from "@/components/ModelPicker";
 
 import { btn, CallProgress, queueCall, StatusChip, stopCall, STOPPED_NOTE, useNow } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -55,10 +55,11 @@ export default function CallsPage() {
   const workerIdle = queuedSince.length > 0 && !calls.some((c) => c.status === "processing") && now - Math.min(...queuedSince) > 45000;
 
   const [modelChoice, setModelChoice] = useModelChoice();
+  const [secondListen, setSecondListen] = useSecondListen();
 
   async function evaluate(c: Call) {
     if (c.status === "done" && !confirm("This call is already evaluated. Evaluate it again and replace the results?")) return;
-    const err = await queueCall(sb, c.id, modelChoice);
+    const err = await queueCall(sb, c.id, modelChoice, secondListen);
     if (err) setNote(`Could not start: ${err.message}`);
     else setCalls((cur) => cur.map((x) => (x.id === c.id ? { ...x, status: "queued", progress: 0, stage: null, error: null } : x)));
   }
@@ -72,7 +73,7 @@ export default function CallsPage() {
 
   async function evaluateAll() {
     const todo = calls.filter((c) => c.status === "uploaded");
-    for (const c of todo) await queueCall(sb, c.id, modelChoice);
+    for (const c of todo) await queueCall(sb, c.id, modelChoice, secondListen);
     load();
   }
 
@@ -129,7 +130,7 @@ export default function CallsPage() {
             value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search phone, date or file…"
             className="ml-auto w-60 rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-emerald-500"
           />
-          <ModelPicker value={modelChoice} onChange={setModelChoice} />
+          <><ModelPicker value={modelChoice} onChange={setModelChoice} /><SecondListenToggle value={secondListen} onChange={setSecondListen} /></>
           <button className={btn.primary} disabled={counts.uploaded === 0} onClick={evaluateAll}>
             Evaluate all not evaluated ({counts.uploaded})
           </button>

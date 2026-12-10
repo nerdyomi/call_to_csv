@@ -103,8 +103,9 @@ export function Confidence({ level }: { level: string }) {
 }
 
 /** Queues a call for the worker. `model` = the model picked on the page ("" / null = Auto).
- *  Falls back gracefully when migration 002 (progress columns) or 004 (model choice) has not been run. */
-export async function queueCall(sb: ReturnType<typeof import("@/lib/supabase/client").supabaseBrowser>, id: string, model?: string | null) {
+ *  `secondListen` = false skips the second Gemini request (key-facts check) for this evaluation.
+ *  Falls back gracefully when migration 002 (progress columns), 004 (model choice) or 009 (second-listen switch) has not been run. */
+export async function queueCall(sb: ReturnType<typeof import("@/lib/supabase/client").supabaseBrowser>, id: string, model?: string | null, secondListen = true) {
   const base = { status: "queued", queued_at: new Date().toISOString(), error: null };
   const pick = model || null;
   const tries: Record<string, unknown>[] = [
@@ -113,12 +114,15 @@ export async function queueCall(sb: ReturnType<typeof import("@/lib/supabase/cli
     { ...base, progress: 0, stage: null },
     base,
   ];
+  // the switch is always written (so an earlier "off" is reset); without migration 009 only "on" can fall back
+  const withSwitch = tries.map((t) => ({ ...t, skip_second_listen: !secondListen }));
   let error: { message: string } | null = null;
-  for (const patch of tries) {
-    // a model that was picked must never be silently ignored
+  for (const patch of secondListen ? [...withSwitch, ...tries] : withSwitch) {
+    // a model that was picked, or a second listen that was switched off, must never be silently ignored
     if (pick && !("requested_model" in patch)) return { message: "Choosing a model needs supabase/migrations/004_requested_model.sql to be run first." };
     ({ error } = await sb.from("calls").update(patch).eq("id", id));
     if (!error) return null;
+    if (!secondListen && /skip_second_listen/.test(error.message)) return { message: "Switching the second listen off needs supabase/migrations/009_second_listen_switch.sql to be run first." };
   }
   return error;
 }
