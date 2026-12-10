@@ -16,6 +16,9 @@ describe("recording file names", () => {
   it("reads phone and date from the CEX naming pattern", () => {
     expect(parseRecordingName("20261101-183111_IFARMER__4004_01727641576-all.mp3")).toEqual({ phone: "8801727641576", date: "2026-11-01" });
     expect(parseRecordingName("20261025-114133_IFARMERR__4004_01745196254-all.mp3")).toEqual({ phone: "8801745196254", date: "2026-10-25" });
+    expect(parseRecordingName("20261205-151221_01793818369.mp3")).toEqual({ phone: "8801793818369", date: "2026-12-05" });
+    expect(parseRecordingName("78068_20261209-124037_01306624091.mp3")).toEqual({ phone: "8801306624091", date: "2026-12-09" });
+    expect(parseRecordingName("20261108-122942_01819703482 (1).mp3")).toEqual({ phone: "8801819703482", date: "2026-11-08" });
   });
   it("handles a bare phone number and double extensions, with no date", () => {
     expect(parseRecordingName("01762709049.mp3.mpeg")).toEqual({ phone: "8801762709049", date: null });

@@ -22,7 +22,7 @@ export interface ParsedName {
 /** 20261101-183111_IFARMER__4004_01727641576-all.mp3 -> {phone: 8801727641576, date: 2026-11-01} */
 export function parseRecordingName(fileName: string): ParsedName {
   const stem = stripAudioExtensions(fileName);
-  const m = stem.match(/^(?:(\d{4})(\d{2})(\d{2})-\d{6}_.*?_)?(0?1\d{9})(?:-.*)?$/);
+  const m = stem.match(/^(?:(?:\d+_)?(\d{4})(\d{2})(\d{2})-\d{6}_(?:.*?_)?)?(0?1\d{9})(?:[-\s(].*)?$/);
   if (!m) {
     const loose = stem.match(/(0?1\d{9})/);
     return { phone: loose ? normalizePhone(loose[1]) : null, date: null };
