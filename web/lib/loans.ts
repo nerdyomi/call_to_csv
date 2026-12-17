@@ -80,6 +80,16 @@ export function recordingFor(loan: Pick<Loan, "phone">, index: Map<string, CallL
   return { state: "uploaded", call: c, detail };
 }
 
+/** Plain-words list of what is still missing for a loan, shown on its card. */
+export function needsFor(loan: Pick<Loan, "phone">, rec: Recording, hasScore: boolean): string[] {
+  const out: string[] = [];
+  if (!loan.phone || loan.phone.length !== 10) out.push("Phone number missing or wrong in the sheet");
+  if (rec.state === "not_uploaded") out.push("No recording yet: upload it");
+  else if (rec.state === "uploaded") out.push(rec.detail ? `Recording uploaded, ${rec.detail}` : "Recording uploaded: evaluate it");
+  if (!hasScore) out.push("No iCore Score for this loan ID yet");
+  return out;
+}
+
 export type SortKey = "sheet" | "fund" | "group" | "phone";
 export const SORT_LABEL: Record<SortKey, string> = { sheet: "Sheet order", fund: "Loan ID", group: "Group", phone: "Phone" };
 

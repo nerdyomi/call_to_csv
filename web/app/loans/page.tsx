@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { btn } from "@/components/ui";
 import { DecisionChip, RecordingChip } from "@/components/loans/chips";
 import {
-  DECISION_LABEL, DECISIONS, DEFAULT_FILTERS, exportCsv, FILTERS_KEY, isFiltered, parseFilters, exportJson, indexCalls, matchesSearch, RECORDING_LABEL, recordingFor, SEARCH_LABEL, sortLoans, SORT_LABEL, taka,
+  DECISION_LABEL, DECISIONS, DEFAULT_FILTERS, exportCsv, FILTERS_KEY, isFiltered, parseFilters, exportJson, indexCalls, matchesSearch, needsFor, RECORDING_LABEL, recordingFor, SEARCH_LABEL, sortLoans, SORT_LABEL, taka,
   type CallLite, type Decision, type Loan, type RecordingState, type SearchField, type SortKey,
 } from "@/lib/loans";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -70,6 +70,9 @@ export default function LoansPage() {
   const [field, setField] = useState<SearchField>("all");
   const [pickedGroups, setPickedGroups] = useState<number[]>([]);
   const [format, setFormat] = useState<"csv" | "json">("csv");
+  const [scored, setScored] = useState<Set<string>>(new Set());
+  const [sync, setSync] = useState<{ last_run: string; ok: boolean; message: string | null } | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   // the filters are kept for this browser tab: open a loan, decide, come back, and they are still there
   const [restored, setRestored] = useState(false);
@@ -86,13 +89,17 @@ export default function LoansPage() {
   const clearFilters = () => { setSearch(""); setRec("all"); setDec("all"); setPickedGroups([]); };
 
   const load = useCallback(async () => {
-    const [l, c] = await Promise.all([
+    const [l, c, sc, sy] = await Promise.all([
       sb.from("loans").select("*").order("sheet_row", { ascending: true }).limit(5000),
       sb.from("calls").select("id,phone,status,created_at,finished_at").order("created_at", { ascending: false }).limit(5000),
+      sb.from("loan_scores").select("fund_id").limit(10000),
+      sb.from("sheet_sync").select("last_run,ok,message").eq("id", 1).maybeSingle(),
     ]);
+    if (!sc.error) setScored(new Set((sc.data ?? []).map((r) => r.fund_id as string)));
+    if (!sy.error) setSync(sy.data as typeof sync);
     if (l.error) {
       setError(/does not exist|schema cache|relation/i.test(l.error.message)
-        ? "The loans table does not exist yet. Run supabase/migrations/007_loans.sql in Supabase, then python -m call_pipeline import-loans."
+        ? "The loans table does not exist yet. Run supabase/migrations/007_loans.sql in Supabase; the loans then arrive from the Google Sheet on their own."
         : l.error.message);
     } else {
       setError(null);
@@ -120,6 +127,16 @@ export default function LoansPage() {
     return base.map((l) => ({ loan: l, rec: recOf.get(l.fund_id)! }));
   }, [loans, withRec, sort, desc, search, field, dec, rec, pickedGroups]);
 
+  const syncNow = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/sync-sheets", { method: "POST" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) setError(j.message ?? j.error ?? "The sheet sync failed.");
+      await load();
+    } finally { setSyncing(false); }
+  };
+
   const count = (f: (x: (typeof withRec)[number]) => boolean) => withRec.filter(f).length;
 
   return (
@@ -129,6 +146,12 @@ export default function LoansPage() {
           <h1 className="text-2xl font-semibold">Loans</h1>
           <p className="text-sm text-slate-500">
             {loans.length} loan requests · {count((x) => x.loan.decision === "pending")} pending · {count((x) => x.rec.state === "not_uploaded")} recordings not uploaded yet
+          </p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {sync
+              ? <>Sheets {sync.ok ? "synced" : <span className="text-red-700">sync failed</span>} {new Date(sync.last_run).toLocaleString()}{sync.message ? ` · ${sync.message}` : ""}</>
+              : "Sheets sync has not run yet."}{" "}
+            <button className={btn.link} onClick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : "Sync now"}</button>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -208,6 +231,7 @@ export default function LoansPage() {
                 <RecordingChip state={r.state} />
                 {r.detail && <span className="text-xs text-slate-500">{r.detail}</span>}
               </div>
+              {needsFor(l, r, scored.has(l.fund_id)).map((n) => <div key={n} className="mt-1.5 text-xs text-amber-800">• {n}</div>)}
             </Link>
           ))}
         </div>

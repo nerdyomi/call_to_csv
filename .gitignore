@@ -26,3 +26,7 @@ web/.next/
 # loan sheets with real farmer names and phone numbers
 ref/
 credit_scores/
+
+# Google service-account key (secret): never commit
+secrets/
+*.json.key
