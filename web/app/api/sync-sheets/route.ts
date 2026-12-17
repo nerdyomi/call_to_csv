@@ -23,6 +23,10 @@ function serviceDb(): Db {
       const { error } = await sb.from(table).upsert(rows, { onConflict: "fund_id" });
       if (error) throw new Error(`${table}: ${error.message}`);
     },
+    async remove(table, column, ids) {
+      const { error } = await sb.from(table).delete().in(column, ids);
+      if (error) throw new Error(`${table}: ${error.message}`);
+    },
   };
 }
 

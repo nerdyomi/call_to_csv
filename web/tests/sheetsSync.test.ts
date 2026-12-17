@@ -84,6 +84,7 @@ describe("sync keeps decisions and never deletes", () => {
         ] : [];
       },
       async upsert(t, rows) { (writes[t] ??= []).push(...rows); },
+      async remove() {},
     };
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async (url: string) => {
@@ -95,7 +96,8 @@ describe("sync keeps decisions and never deletes", () => {
     }) as typeof fetch;
     try {
       const r = await syncSheets(db, "t", { kycSheetId: "kyc", scoresSheetId: "sc", kycTab: "Sheet1", minGroup: 233 });
-      expect(r.loans_missing_from_sheet).toBe(1);
+      expect(r.loans_missing_from_sheet).toBe(1); // 69999 has a decision: it stays
+      expect(r.loans_removed).toBe(0);
       expect(writes.loans?.every((l) => !("decision" in l))).toBe(true);
       expect(writes.loan_scores).toBeUndefined(); // same score as stored: nothing to write
     } finally { globalThis.fetch = realFetch; }
@@ -108,6 +110,7 @@ describe("score comparison ignores key order", () => {
     const db: Db = {
       async select(t) { return t === "loan_scores" ? [{ fund_id: "1", source_sheet: "Paddy_scores", scores: { B: 2, A: 1 } }] : [{ fund_id: "1", group_id: 240 }]; },
       async upsert(t, rows) { if (t === "loan_scores") writes.push(...rows); },
+      async remove() {},
     };
     const realFetch = globalThis.fetch;
     let scores: any[][] = [["Loan_Request_ID", "Tier", "Final_Score"], [1, 1, 2]];
@@ -121,5 +124,36 @@ describe("score comparison ignores key order", () => {
       await syncSheets(db, "t", cfg);
       expect(writes).toEqual([{ fund_id: "1", source_sheet: "Paddy_scores", scores: { Tier: 1, Final_Score: 2 } }]); // differs from {A,B}: written
     } finally { globalThis.fetch = realFetch; }
+  });
+});
+
+describe("loans that left the sheet", () => {
+  const mk = (rows: any[], sheetRows: string[][]) => {
+    const removed: string[] = [];
+    const db: Db = {
+      async select(t) { return t === "loans" ? rows : []; },
+      async upsert() {}, async remove(_t, _c, ids) { removed.push(...ids); },
+    };
+    const f = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => new Response(JSON.stringify(String(url).includes("fields=sheets") ? { sheets: [] } : { valueRanges: [{ values: [HEAD, ...sheetRows] }] }), { status: 200 })) as typeof fetch;
+    return { db, removed, restore: () => { globalThis.fetch = f; } };
+  };
+  const cfg = { kycSheetId: "kyc", scoresSheetId: "sc", kycTab: "Sheet1", minGroup: 0 };
+  it("removes a pending one, keeps one with a decision", async () => {
+    const t = mk([{ fund_id: "1", decision: "pending" }, { fund_id: "2", decision: "pending" }, { fund_id: "3", decision: "approved" }, { fund_id: "4", decision: "pending" }],
+      [row({ "Group ID": "5", "Fund ID": "1" }), row({ "Group ID": "5", "Fund ID": "4" })]);
+    try {
+      const r = await syncSheets(t.db, "t", cfg);
+      expect(t.removed).toEqual(["2"]);
+      expect(r).toMatchObject({ loans_removed: 1, loans_missing_from_sheet: 1 });
+    } finally { t.restore(); }
+  });
+  it("removes nothing when the sheet looks emptied", async () => {
+    const t = mk([{ fund_id: "1", decision: "pending" }, { fund_id: "2", decision: "pending" }, { fund_id: "3", decision: "pending" }], [row({ "Group ID": "5", "Fund ID": "1" })]);
+    try {
+      const r = await syncSheets(t.db, "t", cfg);
+      expect(t.removed).toEqual([]);
+      expect(r.warnings.join(" ")).toMatch(/nothing was removed/);
+    } finally { t.restore(); }
   });
 });

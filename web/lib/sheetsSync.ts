@@ -230,11 +230,12 @@ export async function readTabs(token: string, id: string, tabs: string[], format
 export interface Db {
   select(table: string, columns: string): Promise<Record<string, any>[]>;
   upsert(table: string, rows: Record<string, any>[]): Promise<void>;
+  remove(table: string, column: string, ids: string[]): Promise<void>;
 }
 
 export interface SyncReport {
   ok: boolean; message: string; loans_in_sheet: number; loans_new: number; loans_changed: number; loans_unchanged: number;
-  loans_missing_from_sheet: number; scores_found: number; scores_changed: number; loans_without_score: number; warnings: string[];
+  loans_missing_from_sheet: number; loans_removed: number; scores_found: number; scores_changed: number; loans_without_score: number; warnings: string[];
 }
 
 // compares values ignoring the order of keys (the database hands jsonb back in its own order)
@@ -263,13 +264,23 @@ export async function syncSheets(db: Db, token: string, cfg: SyncConfig, dryRun 
     if (keys.some((k) => k !== "sheet_row" && !same(old[k], l[k])) || old.sheet_row !== l.sheet_row) { changed++; toWrite.push(l); }
   }
   const inSheet = new Set(loans.map((l) => l.fund_id));
-  const missing = [...existing.keys()].filter((id) => !inSheet.has(id) && (existing.get(id)!.group_id ?? 0) >= cfg.minGroup).length;
-  if (!dryRun) for (const c of chunks(toWrite, 200)) await db.upsert("loans", c);
+  // a loan that left the sheet is removed from the website too, unless someone already made a decision on it
+  // (then it stays and is only counted). Nothing is removed if the sheet looks emptied or broken.
+  const gone = [...existing.values()].filter((r) => !inSheet.has(r.fund_id));
+  const sheetLooksHealthy = loans.length > 0 && loans.length >= existing.size * 0.5;
+  const toRemove = sheetLooksHealthy ? gone.filter((r) => (r.decision ?? "pending") === "pending").map((r) => r.fund_id as string) : [];
+  const missing = gone.length - toRemove.length;
+  if (!sheetLooksHealthy && gone.length) warnings.push(`${gone.length} loans are not in the sheet, but it looks emptied or damaged (${loans.length} rows), so nothing was removed`);
+  if (!dryRun) {
+    for (const c of chunks(toWrite, 200)) await db.upsert("loans", c);
+    for (const c of chunks(toRemove, 100)) await db.remove("loans", "fund_id", c); // its score goes with it
+  }
 
   // scores: every `_scores` tab, matched to loans by Loan_Request_ID = Fund ID
   const tabs = (await sheetTabs(token, cfg.scoresSheetId)).filter((t) => t.toLowerCase().endsWith("_scores"));
   const data = await readTabs(token, cfg.scoresSheetId, tabs, false);
-  const known = new Set([...existing.keys(), ...loans.map((l) => l.fund_id)]);
+  const removing = new Set(toRemove);
+  const known = new Set([...[...existing.keys()].filter((k) => !removing.has(k)), ...loans.map((l) => l.fund_id)]);
   const found = new Map<string, ScoreRow>();
   for (const tab of tabs) {
     const { rows, note } = readScoreTab(tab, data[tab] ?? []);
@@ -293,8 +304,8 @@ export async function syncSheets(db: Db, token: string, cfg: SyncConfig, dryRun 
   const without = loans.filter((l) => !found.has(l.fund_id) && !oldScores.has(l.fund_id)).length;
   return {
     ok: true, loans_in_sheet: loans.length, loans_new: isNew, loans_changed: changed, loans_unchanged: loans.length - isNew - changed,
-    loans_missing_from_sheet: missing, scores_found: found.size, scores_changed: scoreWrite.length, loans_without_score: without,
+    loans_missing_from_sheet: missing, loans_removed: toRemove.length, scores_found: found.size, scores_changed: scoreWrite.length, loans_without_score: without,
     warnings: warnings.slice(0, 50),
-    message: `${loans.length} loans in the sheet: ${isNew} new, ${changed} changed. ${scoreWrite.length} score rows updated.` + (dryRun ? " (dry run, nothing written)" : ""),
+    message: `${loans.length} loans in the sheet: ${isNew} new, ${changed} changed, ${toRemove.length} removed. ${scoreWrite.length} score rows updated.` + (dryRun ? " (dry run, nothing written)" : ""),
   };
 }
