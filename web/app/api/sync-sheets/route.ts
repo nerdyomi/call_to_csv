@@ -1,34 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { requireAllowedUser, supabaseService } from "@/lib/supabase/server";
-import { googleToken, MIN_GROUP, parseServiceAccount, syncSheets, type Db } from "@/lib/sheetsSync";
+import { serviceDb } from "@/lib/serviceDb";
+import { loansForSheet, rebuildDecisionSheet } from "@/lib/decisionSheet";
+import { googleToken, MIN_GROUP, parseServiceAccount, syncSheets } from "@/lib/sheetsSync";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
-
-function serviceDb(): Db {
-  const sb = supabaseService();
-  return {
-    async select(table, columns) {
-      const out: Record<string, any>[] = [];
-      for (let from = 0; ; from += 1000) { // the API returns at most 1000 rows at a time
-        const { data, error } = await sb.from(table).select(columns).range(from, from + 999);
-        if (error) throw new Error(`${table}: ${error.message}`);
-        out.push(...((data ?? []) as unknown as Record<string, any>[]));
-        if (!data || data.length < 1000) return out;
-      }
-    },
-    async upsert(table, rows) {
-      const { error } = await sb.from(table).upsert(rows, { onConflict: "fund_id" });
-      if (error) throw new Error(`${table}: ${error.message}`);
-    },
-    async remove(table, column, ids) {
-      const { error } = await sb.from(table).delete().in(column, ids);
-      if (error) throw new Error(`${table}: ${error.message}`);
-    },
-  };
-}
 
 function cronAllowed(req: NextRequest): boolean {
   const secret = process.env.SYNC_SECRET;
@@ -51,6 +30,17 @@ async function run(req: NextRequest) {
     report = await syncSheets(db, token, {
       kycSheetId, scoresSheetId, kycTab: process.env.GOOGLE_KYC_TAB || "Sheet1", minGroup: Number(process.env.SYNC_MIN_GROUP) || MIN_GROUP,
     }, dry);
+    // the "loan decisions" sheet follows the website: new loans appear as pending, removed ones go. A problem here never stops the loans sync.
+    const decisionsId = process.env.GOOGLE_DECISIONS_SHEET_ID;
+    if (decisionsId && !dry) {
+      try {
+        const writeToken = await googleToken(parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON), true);
+        const d = await rebuildDecisionSheet(writeToken, decisionsId, process.env.GOOGLE_DECISIONS_TAB || "Sheet1", await loansForSheet(db));
+        report.message += ` Decision sheet: ${d.rows} rows${d.written ? " updated" : ", already up to date"}.`;
+      } catch (e) {
+        report.warnings.push(`Decision sheet not updated: ${String((e as Error).message ?? e).slice(0, 200)}`);
+      }
+    }
   } catch (e) {
     report = { ok: false, message: String((e as Error).message ?? e).slice(0, 400), warnings: [] as string[] };
   }

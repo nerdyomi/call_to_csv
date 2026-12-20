@@ -84,7 +84,11 @@ export default function LoanPage() {
     const { error: e } = await sb.from("loans").update(patch).eq("fund_id", loan.fund_id);
     setSaving(false);
     if (e) setError(`Could not save the decision: ${e.message}`);
-    else setLoan({ ...loan, ...patch });
+    else {
+      setLoan({ ...loan, ...patch });
+      // put it into the "loan decisions" Google Sheet too (failure here never undoes the decision)
+      fetch("/api/sync-decision", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fundId: loan.fund_id }) }).catch(() => {});
+    }
   }
 
   if (missing) return <p className="py-20 text-center text-slate-500">This loan was not found. <Link href="/loans" className={btn.link}>Back to loans</Link></p>;

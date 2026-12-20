@@ -183,11 +183,11 @@ export function parseServiceAccount(raw: string | undefined): ServiceAccount {
 
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 
-export async function googleToken(sa: ServiceAccount): Promise<string> {
+export async function googleToken(sa: ServiceAccount, write = false): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64u(JSON.stringify({
-    iss: sa.client_email, scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+    iss: sa.client_email, scope: write ? "https://www.googleapis.com/auth/spreadsheets" : "https://www.googleapis.com/auth/spreadsheets.readonly",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3300,
   }));
   const sig = createSign("RSA-SHA256").update(`${head}.${claims}`).sign(sa.private_key);
